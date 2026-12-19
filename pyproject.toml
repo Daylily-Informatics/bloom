@@ -24,12 +24,12 @@ name = "bloom_lims"
 dynamic = ["version"]
 description = "Templated Abstract Polymorphic LIMS - A Laboratory Information Management System"
 readme = "README.md"
-license = {text = "MIT"}
+license = {file = "LICENSE"}
 requires-python = ">=3.12"
 dependencies = [
-    "cli-core-yo==2.1.1",
-    "daylily-tapdb[aurora,gui]==11.0.2",
-    "daylily-auth-cognito==2.1.5",
+    "cli-core-yo==3.0.3",
+    "daylily-tapdb[aurora,gui]==19.0.5",
+    "daylily-auth-cognito[web,cli]==4.1.0",
     "defusedxml>=0.7.1",
     "IPython>=8.18.1",
     "bandit[toml]>=1.8.0",
@@ -47,7 +47,7 @@ dependencies = [
     "pandas>=2.2.0",
     "playwright>=1.42.0",
     "pre-commit>=3.8.0",
-    "pydantic>=2.6.0",
+    "pydantic>=2.12.0",
     "pydantic-settings>=2.0.0",
     "psutil>=5.9.0",
     "PyJWT>=2.8.0",
@@ -65,12 +65,12 @@ dependencies = [
     "starlette>=0.35.1",
     "uvicorn>=0.28.0",
     "daylily-carrier-tracking==0.5.1",
+    "zen-engine==2.1.7",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Healthcare Industry",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
@@ -80,9 +80,7 @@ classifiers = [
 keywords = ["lims", "laboratory", "informatics", "bioinformatics", "sample-management"]
 
 [project.urls]
-Homepage = "https://github.com/Daylily-Informatics/bloom"
-Repository = "https://github.com/Daylily-Informatics/bloom.git"
-Issues = "https://github.com/Daylily-Informatics/bloom/issues"
+Repository = "https://github.com/Daylily-Informatics/bloom"
 
 [project.scripts]
 bloom = "bloom_lims.cli:main"
@@ -92,10 +90,11 @@ version_file = "bloom_lims/_scm_version.py"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["auth*", "bloom_lims*"]
+include = ["bloom_lims*"]
 
 [tool.setuptools.package-data]
 bloom_lims = ["etc/*.yaml", "etc/*.json"]
+"bloom_lims.decisions.pool_indexes" = ["releases/models.json", "releases/*/*.json"]
 
 # =============================================================================
 # BLOOM Environment Configuration

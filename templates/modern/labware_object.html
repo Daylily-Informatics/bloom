@@ -1,0 +1,12 @@
+{% extends "modern/base.html" %}
+{% block title %}{{ object_euid }} — Bloom{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/modern/css/labware_forms.css">{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1 id="object-title">Object details</h1><p id="object-euid" class="badge badge-euid">{{ object_euid }}</p></div></div>
+<p id="object-status" role="status">Loading the authorized native record…</p>
+<div id="object-actions" class="labware-buttons"></div>
+<div class="labware-page-grid mt-lg"><section class="card"><div class="card-body"><h2>Identity</h2><dl id="object-identity" class="labware-identity"></dl><div id="object-relationships"></div></div></section><section class="card"><div class="card-body"><h2>Properties</h2><pre id="object-properties" class="labware-json"></pre></div></section></div>
+<section class="card mt-lg"><div class="card-body"><details><summary>Published native object response</summary><pre id="object-response" class="labware-json"></pre></details></div></section>
+{% include "modern/labware_config.html" %}
+<script src="/static/js/labware_api.js"></script><script src="/static/js/labware_object.js"></script>
+{% endblock %}

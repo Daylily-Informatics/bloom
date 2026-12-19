@@ -1,0 +1,67 @@
+{
+  "$comment": "Additive control-material definitions. Control stocks have their own recorded identities and are not fictional clinical specimens.",
+  "templates": [
+    {
+      "name": "Positive-control gDNA stock",
+      "category": "material",
+      "type": "control",
+      "subtype": "gdna-stock",
+      "version": "2.3",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Positive-control gDNA stock",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "gdna",
+          "quantity_state": "not recorded",
+          "control_role": "positive_control"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "No-template control",
+      "category": "material",
+      "type": "control",
+      "subtype": "ntc",
+      "version": "2.3",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "No-template control",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "no-template control",
+          "quantity_state": "not recorded",
+          "control_role": "negative_control"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  ]
+}

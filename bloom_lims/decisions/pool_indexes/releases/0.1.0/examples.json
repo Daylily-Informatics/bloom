@@ -1,0 +1,2381 @@
+{
+  "status": "Specified outcomes. Not executed. All names and short demonstration sequences are examples only.",
+  "scenarios": [
+    {
+      "name": "first pool, one member",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "PASS",
+        "disposition": "eligible",
+        "findings": []
+      }
+    },
+    {
+      "name": "two dual-index libraries share i7 but have distinct i5",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-b",
+            "stock_well_euid": "stock-b-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-b",
+            "sequencing_index": {
+              "i7_id": "library-b-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-b-i5",
+              "i5_sequence": "TGCA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "TGCA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-b"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "PASS",
+        "disposition": "eligible",
+        "findings": []
+      }
+    },
+    {
+      "name": "two new selections from different physical plates and aliases decode identically",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-b",
+            "stock_well_euid": "stock-b-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-b",
+            "sequencing_index": {
+              "i7_id": "library-b-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-b-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-b"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "FAIL",
+        "disposition": "blocked",
+        "findings": [
+          {
+            "code": "SHARED_EFFECTIVE_INDEX",
+            "library_euids": [
+              "library-a",
+              "library-b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "top-off collides with an existing member",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": "example-existing-pool",
+        "pool_revision": 4,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "existing",
+                "occurrence_id": "existing:library-a"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-b",
+            "stock_well_euid": "stock-b-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-b",
+            "sequencing_index": {
+              "i7_id": "library-b-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-b-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-b"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "FAIL",
+        "disposition": "blocked",
+        "findings": [
+          {
+            "code": "SHARED_EFFECTIVE_INDEX",
+            "library_euids": [
+              "library-a",
+              "library-b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "top-off extends the same pool with a distinct decoding pair",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": "example-existing-pool",
+        "pool_revision": 4,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "existing",
+                "occurrence_id": "existing:library-a"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-b",
+            "stock_well_euid": "stock-b-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-b",
+            "sequencing_index": {
+              "i7_id": "library-b-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-b-i5",
+              "i5_sequence": "TGCA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "TGCA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-b"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "PASS",
+        "disposition": "eligible",
+        "findings": []
+      }
+    },
+    {
+      "name": "two different incoming portions representing the same library",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              },
+              {
+                "material_euid": "another-portion",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:2"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "FAIL",
+        "disposition": "blocked",
+        "findings": [
+          {
+            "code": "LIBRARY_SELECTED_TWICE",
+            "library_euids": [
+              "library-a"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "repeat the same incoming material",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              },
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "FAIL",
+        "disposition": "blocked",
+        "findings": [
+          {
+            "code": "LIBRARY_SELECTED_TWICE",
+            "library_euids": [
+              "library-a"
+            ]
+          },
+          {
+            "code": "MATERIAL_SELECTED_TWICE",
+            "library_euids": [
+              "library-a"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "reselect a former member as an incoming pick",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": "example-existing-pool",
+        "pool_revision": 4,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              },
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "existing",
+                "occurrence_id": "existing:library-a"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "FAIL",
+        "disposition": "blocked",
+        "findings": [
+          {
+            "code": "LIBRARY_SELECTED_TWICE",
+            "library_euids": [
+              "library-a"
+            ]
+          },
+          {
+            "code": "MATERIAL_SELECTED_TWICE",
+            "library_euids": [
+              "library-a"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "two previous ancestry edges for one library plus a distinct new library",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": "example-existing-pool",
+        "pool_revision": 4,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "existing",
+                "occurrence_id": "existing:library-a"
+              },
+              {
+                "material_euid": "different-historical-portion",
+                "source_well_euid": "original-other-well",
+                "origin": "existing",
+                "occurrence_id": "historical-edge-2"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-b",
+            "stock_well_euid": "stock-b-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-b",
+            "sequencing_index": {
+              "i7_id": "library-b-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-b-i5",
+              "i5_sequence": "TGCA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "TGCA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-b"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "PASS",
+        "disposition": "eligible",
+        "findings": []
+      }
+    },
+    {
+      "name": "single-i7 overlaps one or more dual libraries",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "library-s",
+            "platform": "ILMN",
+            "profile": "ilmn-single-i7",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-s",
+            "library_well_euid": "source-well-library-s",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-s",
+            "reagent_euid": "reagent-library-s",
+            "index_edge_euid": "applied-edge-library-s",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-s-i7",
+              "i7_sequence": "ACGT"
+            },
+            "effective_sequences": [
+              "ACGT"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-s",
+                "source_well_euid": "source-well-library-s",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-s"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-b",
+            "stock_well_euid": "stock-b-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-b",
+            "sequencing_index": {
+              "i7_id": "library-b-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-b-i5",
+              "i5_sequence": "TGCA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "TGCA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-b"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "FAIL",
+        "disposition": "blocked",
+        "findings": [
+          {
+            "code": "SINGLE_DUAL_I7_OVERLAP",
+            "library_euids": [
+              "library-a",
+              "library-b",
+              "library-s"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "indexed control participates in the same pool",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-c",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "indexed_control",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-c",
+            "library_well_euid": "source-well-library-c",
+            "stock_plate_euid": "stock-control",
+            "stock_well_euid": "stock-control-well-library-c",
+            "reagent_euid": "reagent-library-c",
+            "index_edge_euid": "applied-edge-library-c",
+            "map_euid": "map-stock-control",
+            "sequencing_index": {
+              "i7_id": "library-c-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-c-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-c",
+                "source_well_euid": "source-well-library-c",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-c"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "FAIL",
+        "disposition": "blocked",
+        "findings": [
+          {
+            "code": "SHARED_EFFECTIVE_INDEX",
+            "library_euids": [
+              "library-a",
+              "library-c"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "retain all conflicts and missing evidence together",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": "example-existing-pool",
+        "pool_revision": 4,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "existing",
+                "occurrence_id": "existing:library-a"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-b",
+            "stock_well_euid": "stock-b-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-b",
+            "sequencing_index": {
+              "i7_id": "library-b-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-b-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-b"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-c",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-c",
+            "library_well_euid": "source-well-library-c",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-c",
+            "reagent_euid": "reagent-library-c",
+            "index_edge_euid": "applied-edge-library-c",
+            "map_euid": null,
+            "sequencing_index": {
+              "i7_id": "library-c-i7",
+              "i7_sequence": "TTTT",
+              "i5_id": "library-c-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "TTTT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-c",
+                "source_well_euid": "source-well-library-c",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-c"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "FAIL",
+        "disposition": "blocked",
+        "findings": [
+          {
+            "code": "SHARED_EFFECTIVE_INDEX",
+            "library_euids": [
+              "library-a",
+              "library-b"
+            ]
+          },
+          {
+            "code": "STOCK_ASSIGNMENT_UNRESOLVED",
+            "library_euids": [
+              "library-c"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ambiguous source assignment alone",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-c",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-c",
+            "library_well_euid": "source-well-library-c",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-c",
+            "reagent_euid": "reagent-library-c",
+            "index_edge_euid": "applied-edge-library-c",
+            "map_euid": null,
+            "sequencing_index": {
+              "i7_id": "library-c-i7",
+              "i7_sequence": "TTTT",
+              "i5_id": "library-c-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "TTTT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-c",
+                "source_well_euid": "source-well-library-c",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-c"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "PENDING",
+        "disposition": "evidence_pending",
+        "findings": [
+          {
+            "code": "STOCK_ASSIGNMENT_UNRESOLVED",
+            "library_euids": [
+              "library-c"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "effective display disagrees with the native applied reagent",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "library-c",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-c",
+            "library_well_euid": "source-well-library-c",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-c",
+            "reagent_euid": "reagent-library-c",
+            "index_edge_euid": "applied-edge-library-c",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-c-i7",
+              "i7_sequence": "TTTT",
+              "i5_id": "library-c-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "TTTT",
+              "AAAA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-c",
+                "source_well_euid": "source-well-library-c",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-c"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "PENDING",
+        "disposition": "evidence_pending",
+        "findings": [
+          {
+            "code": "DECODING_IDENTITY_UNRESOLVED",
+            "library_euids": [
+              "library-c"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "reported graph ambiguity remains actionable",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              }
+            ]
+          }
+        ],
+        "structural_issues": [
+          {
+            "code": "well_content_unresolved",
+            "message": "The scanned source has ambiguous occupancy.",
+            "library_euids": [
+              "library-a"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "outcome": "PENDING",
+        "disposition": "evidence_pending",
+        "findings": [
+          {
+            "code": "well_content_unresolved",
+            "library_euids": [
+              "library-a"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "no frozen members",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "PENDING",
+        "disposition": "evidence_pending",
+        "findings": [
+          {
+            "code": "NO_LIBRARY_MEMBERS",
+            "library_euids": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "physical material registration has no sequencing eligibility",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "physical_material",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "PENDING",
+        "disposition": "not_applicable",
+        "findings": [
+          {
+            "code": "PHYSICAL_RECORDING_ONLY",
+            "library_euids": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "unindexed control needs an approved compatible decoding profile",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "control",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "physical_pool",
+            "member_kind": "unindexed_control",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-control",
+            "library_well_euid": "source-well-control",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-control",
+            "reagent_euid": "reagent-control",
+            "index_edge_euid": "applied-edge-control",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "control-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "control-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-control",
+                "source_well_euid": "source-well-control",
+                "origin": "incoming",
+                "occurrence_id": "incoming:control"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "PENDING",
+        "disposition": "evidence_pending",
+        "findings": [
+          {
+            "code": "UNSUPPORTED_MEMBER",
+            "library_euids": [
+              "control"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ONT alternate labels still collide on the physical barcode sequence",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ONT",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ONT",
+            "profile": "ont-barcode",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "barcode_id": "barcode01",
+              "barcode_sequence": "ACGT"
+            },
+            "effective_sequences": [
+              "ACGT"
+            ],
+            "effective_label": "barcode01",
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ONT",
+            "profile": "ont-barcode",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-b",
+            "stock_well_euid": "stock-b-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-b",
+            "sequencing_index": {
+              "barcode_id": "other-name",
+              "barcode_sequence": "ACGT"
+            },
+            "effective_sequences": [
+              "ACGT"
+            ],
+            "effective_label": "other-name",
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-b"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "FAIL",
+        "disposition": "blocked",
+        "findings": [
+          {
+            "code": "SHARED_EFFECTIVE_INDEX",
+            "library_euids": [
+              "library-a",
+              "library-b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ONT same decoder name on different physical sequences",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ONT",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ONT",
+            "profile": "ont-barcode",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "barcode_id": "BARCODE01",
+              "barcode_sequence": "ACGT"
+            },
+            "effective_sequences": [
+              "ACGT"
+            ],
+            "effective_label": "barcode01",
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ONT",
+            "profile": "ont-barcode",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "barcode_id": "barcode01",
+              "barcode_sequence": "AAAA"
+            },
+            "effective_sequences": [
+              "AAAA"
+            ],
+            "effective_label": "barcode01",
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-b"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "FAIL",
+        "disposition": "blocked",
+        "findings": [
+          {
+            "code": "SHARED_DECODING_LABEL",
+            "library_euids": [
+              "library-a",
+              "library-b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ultima same numeric decoder label with distinct sequences",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ULTIMA",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ULTIMA",
+            "profile": "ultima-primary",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "Index_Barcode_Num": "31",
+              "Index_Barcode_Sequence": "ACGT"
+            },
+            "effective_sequences": [
+              "ACGT"
+            ],
+            "effective_label": "31",
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ULTIMA",
+            "profile": "ultima-primary",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "Index_Barcode_Num": "31",
+              "Index_Barcode_Sequence": "GGGG"
+            },
+            "effective_sequences": [
+              "GGGG"
+            ],
+            "effective_label": "31",
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-b"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "FAIL",
+        "disposition": "blocked",
+        "findings": [
+          {
+            "code": "SHARED_DECODING_LABEL",
+            "library_euids": [
+              "library-a",
+              "library-b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ultima physical sequences repeated across different stocks and labels",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ULTIMA",
+        "demux_scope": "physical_pool",
+        "destination_tube_euid": "example-destination-tube",
+        "pool_euid": null,
+        "pool_revision": null,
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ULTIMA",
+            "profile": "ultima-primary",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "Index_Barcode_Num": "31",
+              "Index_Barcode_Sequence": "ACGT"
+            },
+            "effective_sequences": [
+              "ACGT"
+            ],
+            "effective_label": "31",
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-a"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ULTIMA",
+            "profile": "ultima-primary",
+            "demux_scope": "physical_pool",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-b",
+            "stock_well_euid": "stock-b-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-b",
+            "sequencing_index": {
+              "Index_Barcode_Num": "32",
+              "Index_Barcode_Sequence": "ACGT"
+            },
+            "effective_sequences": [
+              "ACGT"
+            ],
+            "effective_label": "32",
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "incoming",
+                "occurrence_id": "incoming:library-b"
+              }
+            ]
+          }
+        ],
+        "structural_issues": []
+      },
+      "expected": {
+        "outcome": "FAIL",
+        "disposition": "blocked",
+        "findings": [
+          {
+            "code": "SHARED_EFFECTIVE_INDEX",
+            "library_euids": [
+              "library-a",
+              "library-b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "two separately prepared pools viewed in one lane use different dual indexes",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "example-carrier-lane-1",
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "example-carrier-lane-1",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "existing",
+                "occurrence_id": "incoming:library-a",
+                "pool_euid": "example-pool-left"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "example-carrier-lane-1",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-b",
+            "stock_well_euid": "stock-b-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-b",
+            "sequencing_index": {
+              "i7_id": "library-b-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-b-i5",
+              "i5_sequence": "TGCA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "TGCA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "existing",
+                "occurrence_id": "incoming:library-b",
+                "pool_euid": "example-pool-right"
+              }
+            ]
+          }
+        ],
+        "structural_issues": [],
+        "purpose": "common_demultiplexing_scope",
+        "scope_pools": [
+          {
+            "pool_euid": "example-pool-left",
+            "pool_revision": 7
+          },
+          {
+            "pool_euid": "example-pool-right",
+            "pool_revision": 7
+          }
+        ],
+        "excluded_library_euids": []
+      },
+      "expected": {
+        "outcome": "PASS",
+        "disposition": "eligible",
+        "findings": []
+      }
+    },
+    {
+      "name": "a common lane contains a duplicate from two individually valid pools",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "example-carrier-lane-1",
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "example-carrier-lane-1",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "existing",
+                "occurrence_id": "incoming:library-a",
+                "pool_euid": "example-pool-left"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "example-carrier-lane-1",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-b",
+            "stock_well_euid": "stock-b-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-b",
+            "sequencing_index": {
+              "i7_id": "library-b-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-b-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "existing",
+                "occurrence_id": "incoming:library-b",
+                "pool_euid": "example-pool-right"
+              }
+            ]
+          }
+        ],
+        "structural_issues": [],
+        "purpose": "common_demultiplexing_scope",
+        "scope_pools": [
+          {
+            "pool_euid": "example-pool-left",
+            "pool_revision": 7
+          },
+          {
+            "pool_euid": "example-pool-right",
+            "pool_revision": 7
+          }
+        ],
+        "excluded_library_euids": []
+      },
+      "expected": {
+        "outcome": "FAIL",
+        "disposition": "blocked",
+        "findings": [
+          {
+            "code": "SHARED_EFFECTIVE_INDEX",
+            "library_euids": [
+              "library-a",
+              "library-b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a member omitted from a sheet still contributes its real physical index in a common lane",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "example-carrier-lane-1",
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "example-carrier-lane-1",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "existing",
+                "occurrence_id": "incoming:library-a",
+                "pool_euid": "example-pool-left"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "example-carrier-lane-1",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-b",
+            "stock_well_euid": "stock-b-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-b",
+            "sequencing_index": {
+              "i7_id": "library-b-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-b-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "existing",
+                "occurrence_id": "incoming:library-b",
+                "pool_euid": "example-pool-right"
+              }
+            ]
+          }
+        ],
+        "structural_issues": [],
+        "purpose": "common_demultiplexing_scope",
+        "scope_pools": [
+          {
+            "pool_euid": "example-pool-left",
+            "pool_revision": 7
+          },
+          {
+            "pool_euid": "example-pool-right",
+            "pool_revision": 7
+          }
+        ],
+        "excluded_library_euids": [
+          "library-b"
+        ]
+      },
+      "expected": {
+        "outcome": "FAIL",
+        "disposition": "blocked",
+        "findings": [
+          {
+            "code": "SHARED_EFFECTIVE_INDEX",
+            "library_euids": [
+              "library-a",
+              "library-b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "one existing library contributed by two different component pools",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "example-carrier-lane-1",
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "example-carrier-lane-1",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "existing",
+                "occurrence_id": "incoming:library-a",
+                "pool_euid": "example-pool-left"
+              },
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "existing",
+                "occurrence_id": "existing:distinct-component",
+                "pool_euid": "example-pool-right"
+              }
+            ]
+          }
+        ],
+        "structural_issues": [],
+        "purpose": "common_demultiplexing_scope",
+        "scope_pools": [
+          {
+            "pool_euid": "example-pool-left",
+            "pool_revision": 7
+          },
+          {
+            "pool_euid": "example-pool-right",
+            "pool_revision": 7
+          }
+        ],
+        "excluded_library_euids": []
+      },
+      "expected": {
+        "disposition": "blocked",
+        "outcome": "FAIL",
+        "findings": [
+          {
+            "code": "LIBRARY_SELECTED_TWICE",
+            "library_euids": [
+              "library-a"
+            ]
+          },
+          {
+            "code": "MATERIAL_SELECTED_TWICE",
+            "library_euids": [
+              "library-a"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "combined membership names a pool outside the frozen scope",
+      "input": {
+        "contract": "bloom.whole-pool-input/v1",
+        "pool_kind": "sequencing",
+        "platform": "ILMN",
+        "demux_scope": "example-carrier-lane-1",
+        "members": [
+          {
+            "library_euid": "library-a",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "example-carrier-lane-1",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-a",
+            "library_well_euid": "source-well-library-a",
+            "stock_plate_euid": "stock-a",
+            "stock_well_euid": "stock-a-well-library-a",
+            "reagent_euid": "reagent-library-a",
+            "index_edge_euid": "applied-edge-library-a",
+            "map_euid": "map-stock-a",
+            "sequencing_index": {
+              "i7_id": "library-a-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-a-i5",
+              "i5_sequence": "GCTA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "GCTA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-a",
+                "source_well_euid": "source-well-library-a",
+                "origin": "existing",
+                "occurrence_id": "incoming:library-a",
+                "pool_euid": "outside-this-scope"
+              }
+            ]
+          },
+          {
+            "library_euid": "library-b",
+            "platform": "ILMN",
+            "profile": "ilmn-dual",
+            "demux_scope": "example-carrier-lane-1",
+            "member_kind": "library",
+            "library_revision": 1,
+            "reagent_revision": 1,
+            "index_edge_revision": 1,
+            "library_plate_euid": "library-plate-library-b",
+            "library_well_euid": "source-well-library-b",
+            "stock_plate_euid": "stock-b",
+            "stock_well_euid": "stock-b-well-library-b",
+            "reagent_euid": "reagent-library-b",
+            "index_edge_euid": "applied-edge-library-b",
+            "map_euid": "map-stock-b",
+            "sequencing_index": {
+              "i7_id": "library-b-i7",
+              "i7_sequence": "ACGT",
+              "i5_id": "library-b-i5",
+              "i5_sequence": "TGCA"
+            },
+            "effective_sequences": [
+              "ACGT",
+              "TGCA"
+            ],
+            "effective_label": null,
+            "contributions": [
+              {
+                "material_euid": "portion-library-b",
+                "source_well_euid": "source-well-library-b",
+                "origin": "existing",
+                "occurrence_id": "incoming:library-b",
+                "pool_euid": "example-pool-right"
+              }
+            ]
+          }
+        ],
+        "structural_issues": [],
+        "purpose": "common_demultiplexing_scope",
+        "scope_pools": [
+          {
+            "pool_euid": "example-pool-left",
+            "pool_revision": 7
+          },
+          {
+            "pool_euid": "example-pool-right",
+            "pool_revision": 7
+          }
+        ],
+        "excluded_library_euids": []
+      },
+      "expected": {
+        "disposition": "evidence_pending",
+        "outcome": "PENDING",
+        "findings": [
+          {
+            "code": "MEMBER_POOL_UNRESOLVED",
+            "library_euids": [
+              "library-a"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

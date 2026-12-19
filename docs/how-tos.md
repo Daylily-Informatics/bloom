@@ -1,28 +1,85 @@
-# Bloom How-Tos
-
-These instructions describe registered commands and the explicit configuration required by the current source. They are recipes, not authorization to mutate a database or run tests. Historical deployment ledgers are evidence of completed work, not scripts to replay.
+# Set up a Bloom deployment
 
 ## Prepare a local environment
 
-From the intended checkout, replace every absolute path placeholder with the actual provisioned path:
+Use Python 3.12 or newer and the Conda environment for this checkout. Supply
+the actual absolute paths in your shell, including the checkout directory.
+The deployment name must contain two to eight letters, digits or hyphens.
 
 ```bash
 export BLOOM_DEPLOYMENT_CODE=bringup
 export XDG_CONFIG_HOME=/absolute/path/to/operator-config
 export BLOOM_CONFIG_PATH=/absolute/path/to/bloom-config-bringup.yaml
-source ./activate bringup
+source /absolute/path/to/bloom/activate bringup
 bloom --help
 ```
 
-`activate` accepts one deployment name matching `^[A-Za-z0-9-]{2,8}$`, creates or activates `BLOOM-<deploy-name>`, and installs this checkout in editable mode only when it creates the environment. It does not export the deployment code, seed config, install additional tool sets or touch the database. If an existing environment points at another checkout, deliberately correct that binding before using it; activation does not reinstall it automatically. No activation/install is needed for static documentation or Git work.
+Activation installs this checkout in editable mode when it creates the environment.
+It leaves database and configuration preparation to the operator.
 
-## Configure Bloom explicitly
+## Supply a private configuration
 
-The shared CLI provides `bloom config init`, `path` and `edit`; Bloom additionally registers `config status`, `doctor` and `shell`. `config init` is a config-writing operation, not database bootstrap. Use it only when intentionally provisioning a config, then fill the actual deployment values before starting the service.
+Use `bloom config init` to render the template for a new installation, or install
+a prepared configuration with `bloom config apply --input /absolute/path/to/prepared.yaml`.
+Replacing an existing file requires `--replace-existing`. The explicit
+`--config` option goes before the subcommand.
 
-Bloom YAML must supply exact TapDB config and registry paths, namespace identity, schema/physical database, storage directory, auth settings and network origins. See [architecture](architecture.md#configuration) and [TapDB 10 operations](tapdb_10_operations.md). Do not use another deployment's files as defaults. Config status/doctor are optional diagnostics when requested, not mandatory release checks; keep their output private if it contains configuration details.
+| Configuration | What the deployment supplies |
+| --- | --- |
+| `tapdb` and `storage` | Absolute paths to the selected TapDB configuration, domain registry, prefix ownership registry and upload directory. Supply the assigned owner, domain, schema and database. See [native lifecycle](database-lifecycle.md). |
+| `aws.profile` | The local profile chosen for this installation. |
+| `network.allowed_hosts` | Exact hosts or IPs for the service and allowed origins. For HTTPS domains where the apex and every subdomain are trusted, use `network.approved_domain_suffixes` with bare DNS names. |
+| `auth.cognito_allowed_domains` | Exact verified staff email domains, for either sign-in mode. |
+| `auth.access_admin_domain` | The one approved workforce domain eligible to administer access. Native tenant grants and the required human approvals still apply. |
+| Direct Cognito | Explicit client, pool, bare Cognito host, region, HTTPS redirects and a shared private absolute path in `auth.cognito_transaction_db`. Use the registered `/auth/callback` route. |
+| External broker | Register `bloom`, its `/auth/daylily/callback` URL, login and logout URLs, handoff exchange and private token under `auth.external_broker`. |
+| `ui` | Optionally set the support address and repository URL for this installation. |
 
-Authentication uses pinned `daylily-auth-cognito==2.1.5` and the configured Cognito or external broker mode. Use the existing deployment's exact callback/logout URLs and broker service identity. Shared Cognito lifecycle belongs to `daycog`; consult its installed help for an explicitly requested lifecycle operation. A Bloom docs release does not create clients, rotate keys or change OAuth settings.
+The server uses the same configured hosts for request and origin checks. A
+workforce domain grants no access by itself. See [native authentication](native-auth.md).
+
+## Tenant administration
+
+Use the [first-owner procedure](native-auth.md#establish-the-first-owner)
+to obtain separate private Login approvals without opening the GUI.
+The CLI uses the registered HTTPS Bloom callback origin and sends each
+approval to its corresponding Bloom API. Replace the paths and variables
+with the actual protected files, tenant and Login operation UUIDs.
+
+```bash
+bloom users designate-first-owner --tenant-id "$TENANT_ID" --operation-id "$DESIGNATION_ID" --approval-file /absolute/path/to/designation.json
+bloom users accept-first-owner --tenant-id "$TENANT_ID" --operation-id "$ACCEPTANCE_ID" --approval-file /absolute/path/to/acceptance.json
+```
+
+The designated person runs the second command with their own approval.
+Once a native administrator exists, a new Login `appoint_admin` decision
+can be applied with `bloom users appoint-admin` and the same three flags.
+Do not use this command for recovery.
+
+A current administrator can request `POST /api/v1/me/bloom-admin-handoff`
+from Login with the same workforce headers. Supply `action`, `operation_id`,
+`tenant_id` and the exact `request`. Store the response in a private file.
+The CLI consumes this separate approval and checks current native permissions.
+
+| Action | Request fields |
+|---|---|
+| `provision_identity` | `issuer`, `subject`, `email`, `name` and ordered `groups` |
+| `issue_token` | `owner_euid`, `token_name`, `scope` and integer `expires_in_days` |
+
+```bash
+bloom users provision-identity --tenant-id "$TENANT_ID" --operation-id "$PROVISION_ID" --approval-file /absolute/path/to/member.json --issuer "$ISSUER" --subject "$SUBJECT" --email "$MEMBER_EMAIL" --name "$MEMBER_NAME" --group "$AUTHORIZED_GROUP"
+bloom users issue-token --tenant-id "$TENANT_ID" --operation-id "$ISSUANCE_ID" --approval-file /absolute/path/to/issuance.json --owner-euid "$NATIVE_OWNER_EUID" --token-name "$TOKEN_NAME" --scope "$AUTHORIZED_SCOPE" --expires-in-days "$AUTHORIZED_DAYS" --credential-output /absolute/path/to/private/receiving-credential
+```
+
+Only use the issuing command after the receiving owner, group, scope and
+lifetime have been independently authorized. Protected Atlas API routes
+require `ENABLE_ATLAS_API` on the owner. A non-administrator also needs
+`API_ACCESS` and the required read or write membership. First-owner
+acceptance does not add those groups. Keep the protected output file out
+of repositories and reports. Preserve only the native issuance receipt.
+If issuance was interrupted, reconcile the original operation and existing
+credentials before requesting another. Deliver the secret through the
+authorized protected channel. Atlas owns the subsequent Site binding.
 
 ## Local database preparation
 
@@ -32,52 +89,36 @@ Only for an intentionally provisioned local database, after explicit config is c
 bloom db build --target local
 ```
 
-The implementation delegates local PostgreSQL initialization/start, database/schema creation, templates and runtime-principal setup to TapDB. This command is not an Aurora migration procedure; `--target aurora` is rejected. `bloom db seed` uses `overwrite=False`. `refresh-templates`, `build --force`, `reset` and `nuke` must not be used to overwrite loaded production template semantics or repeat a completed migration. See [the preservation contract](tapdb_10_operations.md#immutable-templates-and-durable-data).
+The implementation requires an existing explicit native configuration and delegates local PostgreSQL initialization/start, database/schema creation, template seeding and runtime-role bootstrap to TapDB. Runtime binding is a separate `bloom db bind-runtime --receipt <absolute receipt path>` plan followed by the same command with `--apply`. This command is not an Aurora migration procedure; `--target aurora` is rejected. `bloom db seed` delegates to native insert-only seeding. The obsolete `refresh-templates`, `build --force`, `reset` and `nuke` wrappers are removed. See the [native database lifecycle](database-lifecycle.md).
 
 ## Start an already-prepared local service
 
 With explicit config and certificate settings in place:
 
 ```bash
-bloom server start --port 8912
+bloom server start --port 8912 --cert "$TLS_CERT_FILE" --key "$TLS_KEY_FILE"
 ```
 
 Registered lifecycle commands also include `server status`, `server logs` and `server stop`. A container uses `bloom_lims.container_entry`, requires explicit `HOST`/`PORT`, verifies existing TapDB requirements and starts the server in the foreground. Dayhoff owns the reverse proxy and production service promotion.
 
-For an authorized deployment, confirm the requested service is running and normal sign-in/navigation works. Do not turn that into an automatic suite of API, browser, negative-permission, load or migration checks. Do not disable TLS verification or authentication to force a successful result.
+## Connect clients
 
-## Use the API and GUI
+Use `auth.external_broker` for browser handoff. In a shared deployment the
+corresponding settings use `DAYLILY_AUTH_MODE` and the `DAYLILY_AUTH_BROKER_`
+variables with suffixes `SERVICE_ID`, `LOGIN_URL`, `CALLBACK_URL`,
+`HANDOFF_EXCHANGE_URL`, `LOGOUT_URL`, `SERVICE_TOKEN` and `CA_BUNDLE`.
+Account preferences use `DAYLILY_AUTH_BROKER_USER_PREFERENCES_URL` with an
+`{email}` placeholder, plus that service ID and token. Keep credential values private.
 
-- Human operations: [GUI routes](gui.md), including `/lab-actions` and `/tapdb`.
-- Object/template/lineage operations: [API reference](apis.md). These are not registered CLI command families.
-- Native consumer graphs: use `/api/dag/v2/*` from the authenticated discovery manifest, with exact `dag:v2` capability; no v1 fallback.
-- User/token commands: `bloom users provision-local` and `bloom users issue-token`. Review explicit role, scope and group requirements first. The token command prints plaintext; direct output to a protected destination and never paste it into a ledger or commit.
+For ordinary transfer readers, configure `dewey.base_url` and the scoped grants
+in [revision reads](sequence-transfers.md). The private file named by
+`BLOOM_POOL_RULE_PROVIDER_CONFIG` has its own registered service origins and
+bearer files. Its `service_domain` must be the approved bare DNS suffix for
+those providers. Supply each full HTTPS origin explicitly. A provider host
+begins with the service name and ends with that suffix. The operator chooses
+the names, so the code has no assigned deployment or directory of public endpoints.
 
-Examples containing `<persisted-...-euid>` require an actual identifier returned by the owning service. Never substitute a made-up EUID. A GET may record an auth or audit object; do not assume it is write-free during maintenance.
-
-## Publish a documentation release
-
-The normal docs-only path is: edit docs and `AGENTS.md`, review them against source, commit selected paths on the current working branch, push the branch, create and push an annotated numeric tag, then create the GitHub release. The version comes from setuptools-scm; do not edit a generated version file.
-
-Use the actual branch and next unused version. The placeholders below are intentionally not executable defaults:
-
-```text
-git add <explicit documentation paths>
-git commit -m "Update Bloom documentation [skip ci]"
-git push origin <current-working-branch>
-git tag -a <next-version> -m "Release <next-version>: documentation update"
-git push origin refs/tags/<next-version>
-gh release create <next-version> --verify-tag --title "Bloom <next-version>" --notes-file <release-notes-file>
-```
-
-Do not move an existing tag. Do not create a PR or merge branches. No tests, lint, coverage, image/package build, PyPI publish, Dayhoff pin change or redeploy is implied by a docs-only GitHub release. CI currently targets pushes/PRs to `main`, not working-branch/tag pushes; inspect workflow triggers before assuming a future release behaves the same.
-
-For runtime changes, deployment scope must be explicit and limited to the selected service image. Production stability does not automatically authorize a later merge. PRs, merges and test execution require the user's explicit request twice for the specific action/scope. Existing tests and prior receipts are reference material; do not run them by default.
-
-## Troubleshoot only a demonstrated problem
-
-Check the exact configured file, deployment identity and failing source path. Missing config must be corrected explicitly; do not add inferred paths, auth bypasses or compatibility shims. Container startup cannot repair missing templates/schema. Use a separately authorized native operator operation when preparation is required.
-
-For a stalled migration operation, identify the existing transaction/lock and inspect its receipt before retrying. In the completed migration, idle runtime transactions blocked template preparation; stopping only Bloom during the accepted outage released them. This is historical evidence, not permission to terminate sessions or restart production during documentation work.
-
-Current migration receipts and deferred issues are linked from the [README](../README.md).
+The source offers the `READ_ONLY`, `READ_WRITE` and `ADMIN` roles. See the
+[native group mapping](native-auth.md#native-membership-and-credentials)
+for separate credential scope and API access requirements. The authenticated
+session's email domain alone does not grant a role.

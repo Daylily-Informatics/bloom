@@ -1,0 +1,98 @@
+{
+  "$comment": "UG100 library, reagent and pool definitions for the D1001358 Rev02 primary-index WGS contract.",
+  "templates": [
+    {
+      "name": "UG100 library portion",
+      "category": "material",
+      "type": "library",
+      "subtype": "ultima",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "UG100 library portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "sequencing library",
+          "platform": "ULTIMA"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "UG100 index reagent portion",
+      "category": "material",
+      "type": "reagent",
+      "subtype": "ultima-index",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "UG100 index reagent portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "sequencing index reagent",
+          "platform": "ULTIMA"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "UG100 library pool portion",
+      "category": "material",
+      "type": "pool",
+      "subtype": "ultima-library",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "UG100 library pool portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "sequencing library pool",
+          "platform": "ULTIMA",
+          "pool_input_templates": [
+            "material/library/ultima/2.1"
+          ]
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  ]
+}

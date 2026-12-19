@@ -1,193 +1,217 @@
-# Bloom Architecture
+# Bloom architecture
 
-Bloom is a FastAPI application that combines a versioned HTTP API, a server-rendered GUI, health and observability endpoints, and a mounted TapDB GUI sub-application. Its core architectural decision is narrow ownership: Bloom is authoritative for material primitives and lineage, but it deliberately delegates identity, shared DB/runtime lifecycle, deployment orchestration, and adjacent service concerns to other parts of the Dayhoff bundle.
+Bloom owns laboratory material, holders and their provenance. The `vlfg-7`
+application is a focused FastAPI service over native TapDB objects, lineage,
+identity, authorization, revisions, history and external references. The [package metadata](../pyproject.toml)
+supplies the current dependency versions. Git supplies the package version.
+The public source includes no installation credentials or tenant assignments.
 
-With pinned `daylily-auth-cognito==2.1.5`, browser/session auth lives in `daylily-auth-cognito.browser.session`, Hosted UI URL and code-exchange helpers live in `browser.oauth` and `browser.google`, bearer verification lives in `runtime.verifier` and `runtime.m2m`, and Cognito lifecycle stays in `daycog` via `admin.*`. Bloom runtime code should not import `daylily_auth_cognito.cli`.
+Bloom reads an owner snapshot in one tenant-scoped `REPEATABLE READ`
+transaction. The objects and their lineage must describe the same database
+state. TapDB's independent batch reader opens a separate transaction per
+selector, so Bloom keeps the snapshot and write-related locks on the request
+session.
+
+## Request and ownership boundaries
 
 ```mermaid
 flowchart TB
-    classDef entry fill:#eaf4e8,stroke:#4d7a34,color:#15200f,stroke-width:1.5px;
-    classDef app fill:#e2ecfb,stroke:#345ea8,color:#101a33,stroke-width:1.5px;
-    classDef domain fill:#fce7da,stroke:#b45d23,color:#2b1607,stroke-width:1.5px;
-    classDef ext fill:#efe3f9,stroke:#7446a6,color:#1f1131,stroke-width:1.5px;
-
-    Browser["Browser Session"] --> GUI["GUI Routes"]
-    Client["API Client Or Service Token"] --> API["/api/v1"]
-    GUI --> App["Bloom App Factory"]
-    API --> App
-    App --> Health["/health, /healthz, /readyz"]
-    App --> Obs["Observability Routes"]
-    App --> Admin["Mounted TapDB GUI<br/>/tapdb"]
-    App --> Domain["Domain Modules"]
-    Domain --> TapDB["TapDB / PostgreSQL"]
-    Domain --> Atlas["Atlas"]
-    Domain --> Dewey["Dewey"]
-    Domain --> Zebra["Zebra Day"]
-    Domain --> daycog["daylily-auth-cognito / daycog"]
-
-    class Browser,Client entry
-    class GUI,API,App,Health,Obs,Admin app
-    class Domain,TapDB domain
-    class Atlas,Dewey,Zebra,daycog ext
+    Browser[Authenticated browser] --> Pages[HTML page shells]
+    Browser --> API[Published Bloom API]
+    Caller[Authorized service caller] --> API
+    Pages --> UI[OpenAPI and catalog-driven UI]
+    UI --> API
+    API --> Scope[Verified attribution and explicit tenant]
+    Scope --> Labware[Native labware operations]
+    Labware --> TapDB[TapDB object factory, lineage, revisions and history]
+    TapDB --> DB[Configured Aurora/PostgreSQL target]
+    API --> Projection[Read-only owner labware projection]
+    Projection --> Viewer[Bloom viewer]
+    Projection --> Kahlo[Kahlo read-only consumer]
+    Browser --> Saved[Native saved-query and view APIs]
+    Saved --> TapDB
+    API --> Print[Replaceable Bloom print provider]
+    Print --> Accepted[Accept-only acknowledgement]
+    Print --> Zebra[Zebra Day when dispatch is enabled]
 ```
 
-## App Composition
+Page routes render HTML. Business writes occur only through the published API;
+the renderer cannot create a physical relationship by dragging an object. The
+same operations serve integrations and browser forms. Native administrative
+routes have separate authorization from reader-facing business and saved-view
+APIs.
 
-The runtime is assembled in `bloom_lims.app.create_app()` and has the following major pieces:
-
-| Layer | Current behavior |
+| Owner | Responsibility |
 | --- | --- |
-| App factory | Builds the FastAPI app, validates required config at startup, and wires lifespan shutdown for metrics writers. |
-| Middleware | Trusted-host filtering, CORS, explicit origin allowlist enforcement, session middleware, per-request observability, request attribution for DB metrics, and optional rate limiting. |
-| Static/template mounts | `/static` and `/templates` are mounted as static directories. |
-| Health | `/health`, `/health/live`, `/health/ready`, plus top-level `/healthz` and `/readyz`. |
-| Observability | Routes such as `/obs_services`, `/api_health`, `/endpoint_health`, `/db_health`, `/api/anomalies`, `/my_health`, and `/auth_health`. |
-| API | Versioned router under `/api/v1`. |
-| GUI | Dashboard, search, queue runtime, admin, and graph routes. |
-| Embedded GUI | Public TapDB GUI app mounted at `/tapdb` by default, using Bloom host-session identity; TapDB applies route permissions. |
+| Bloom | Typed physical labware/material records, operation receipts, local provenance, QC/index/pool/run associations and owner projections. |
+| TapDB | Generic typed models and casting, factory/template authoring, EUID allocation, native lineage, revision/history, external references, identity claims and infrastructure messaging. |
+| Cognito/Dayhoff login | Verified authentication and explicit browser/service identity context. |
+| Dayhoff | Deployment configuration, selected-service orchestration, network exposure and runtime credentials. |
+| Atlas | Orders, accession context and customer-facing ownership. It references actual Bloom tubes/materials through the published contract. |
+| Kahlo | Read-only source consumption and federation, plus Kahlo-owned saved queries and independent presentations. |
+| OWY | Sequencing dataset transfer observations and registration intent. |
+| Ursa | Analysis/job/controller identity and execution decisions. |
+| Dewey | Durable artifact and storage-registration identity. |
+| Print provider | The configured provider either acknowledges a request locally or sends the job to Zebra Day. The response identifies the outcome. |
 
-Two implementation details matter operationally:
+Cross-service relationships use canonical typed external-reference objects plus
+native assertion lineage. Copied service IDs/EUIDs are not an alternate graph.
+The owner snapshot/provenance endpoints expose actual Bloom records; callers
+must not recreate missing old identities against a new deployment implicitly.
 
-- Startup validation is strict. Bloom aborts startup if TapDB config cannot be resolved or if required Cognito settings are empty.
-- The TapDB admin mount is not a second product. It uses the public TapDB host bridge: Bloom ADMIN maps to TapDB admin and other authenticated Bloom users map to TapDB user. There is no separate admin-only wrapper for the entire mount.
+## Typed physical model
 
-## Configuration
+The [active catalog](../config/tapdb_templates/bloom) stores versioned templates.
+A new definition keeps the existing meanings and identity bindings of older records.
+Retired examples are outside the seed tree.
 
-Configuration is resolved by `bloom_lims/config.py`. Set `BLOOM_DEPLOYMENT_CODE` explicitly; `activate` does not set it. Runtime callers provide an absolute `BLOOM_CONFIG_PATH`; CLI state/config locations also use explicit `XDG_CONFIG_HOME`. Provisioned deployment-scoped paths are conventions, not permission to discover or guess an existing target.
+The operator supplies the registered site, owner, tenant scope and issuance profile.
+The [local test profile](../tests/support/meridian/issuance_profile.json) shows
+the eight role selectors in an isolated test domain. The producer remains
+`bloom`. TapDB assigns BX to templates, BE to lineage and BG to audit and
+general records. Container selectors can choose BC, BT, BP, BR or BW.
+Bloom resolves type from template coordinates and mapped classes. The
+tenant UUID determines business scope. Existing identities keep their
+original spelling, declared version and allocation history.
 
-Bloom YAML supplies TapDB `client_id`, logical `database_name`, `physical_database`, `schema_name`, `owner_repo_name`, `domain_code`, absolute `config_path`, `domain_registry_path` and `prefix_ownership_registry_path`. It also supplies storage, auth, integration and network settings. `storage.upload_dir` is required; settings loading ensures that configured directory exists. There is no supported implicit upload path next to the TapDB config.
+- Plates contain permanent well objects with recorded row/column addresses.
+- Assigned racks contain permanent single-occupant slots with recorded addresses.
+- An unassigned rack contains one permanent multiple-occupant slot with null position.
+- A material portion has one direct lifetime owning holder and may have multiple biological inputs.
+- Whole-tube movement retains tube/material identities and records placement changes.
+- Material transfer creates a new portion and distinct material/container provenance.
+- QC results reference both measured well and portion; index associations connect both reagent/library wells and their portions.
+- Pools, flowcells, runs and instruments are typed objects linked through native lineage.
+- Worksets organize members without asserting biological derivation or physical containment.
 
-`BloomSettings.settings_customise_sources` orders constructor values, `BLOOM_*` environment values, file-secret values, then YAML sources (rendered package template followed by deployment YAML). Explicit environment settings can override YAML; production configuration should be generated and recorded by its owning deployment.
+**Why dated lineage matters at the bench.** One pool can load a flowcell, gain
+three libraries in the same tube, then load a second flowcell. The source pool
+keeps its identity. Each flowcell still has a different answer to “which
+libraries were loaded?” The [two-flowcell example](labware-api.md#one-pool-two-flowcells-two-correct-member-lists)
+shows how a simple routine and an unusual physical operation coexist.
 
-### Startup and operator boundary
+```mermaid
+flowchart RL
+    New[New portion] -->|DERIVED_FROM| Parent[Input portion]
+    New -->|HOLDS_MATERIAL| Well[Permanent well]
+    Well -->|contains| Plate[Plate]
+    Well -->|transfer source| Tube[Tube]
+    Parent -->|HOLDS_MATERIAL| Tube
+    Tube -->|active rack_placement| Slot[Current permanent slot]
+    Tube -. historical rack_placement .-> Old[Previous permanent slot]
+    Slot -->|contains| Rack[Rack]
+```
 
-The container entrypoint initializes explicit Bloom and TapDB contexts, including native `set_cli_context`, then verifies the existing required templates before server startup. The adapter opens native runtime-role connections. Startup never performs the Aurora migration, template seeding or principal setup.
+Both viewers use **child → parent** provenance arrows. The native lineage
+columns retain their declared parent/child orientation. Explicit process or
+impact diagrams may use input → output arrows, but must label that purpose.
+Each lineage is a first-class native record with its own EUID and revision;
+relationship history and messaging can refer to the assertion itself rather
+than inferring a connection from copied node metadata.
 
-`bloom db build --target local` is an explicit local bootstrap path. Aurora migration and constrained-principal preparation are separate native operator operations. See [TapDB 10 operations](tapdb_10_operations.md) for exact dependency, immutable-template, identity and sequence rules.
+## Authentication and native transactions
 
-## Runtime Layers
+Verified authentication supplies canonical issuer, subject and a nonzero tenant
+UUID. A persisted native principal and current authorization-membership edges
+supply the roles. Browser sessions retain the verified tenant/principal binding;
+API credentials link natively to their owner and cap effective privileges. Login
+never creates a tenant or authorizes a user from their email address alone.
 
-### API Layer: `bloom_lims/api/v1`
+`database_session` accepts verified native `Attribution` and an explicit UUID.
+It requires that tenant in the configured finite allowance, opens the native
+runtime-role connection, and installs the existing native transaction context.
+Business services also constrain tenant, domain and issuer. A canonical global
+external identity is reachable only through a tenant-authorized assertion;
+other global business objects are not admitted.
 
-This is the versioned HTTP contract. Mounted route groups include:
+Transactions use `REPEATABLE READ`. Domain operations explicitly commit their
+native receipt and changes; teardown only closes/rolls back unfinished work.
+The old `BLOOMdb3` adapter, custom polymorphic compatibility layers and GUI-side
+mutation engines are not the current request path.
 
-- objects, containers, content, templates, subjects, and lineages
-- auth and token management
-- execution queue, batch jobs, async tasks, and stats
-- search v2
-- graph and tracking
-- external specimen and Atlas bridge routes
-- beta lab routes under the Atlas integration namespace
+A lab operation uses the native command identity service with its operation key.
+The exact repeated command returns the recorded result; a changed command under
+the same key conflicts. Revision-guarded edits use native expected revisions and
+correction reasons. The application does not add a parallel history table,
+identity allocator or write-reconciliation store.
 
-Workflow/workset modules still exist on disk, but they are not mounted by the current v1 router.
+## Projection, playback and persistence
 
-### GUI Layer: `bloom_lims/gui`
+`LabwareProjection` builds `bloom.labware/v2` from authorized native objects and
+lineage within the native snapshot boundary. Geometry lives in parent
+`properties.geometry`; fixed children carry `properties.position`. The same
+read-only projection supplies both viewers.
 
-The GUI is mostly server-rendered Jinja templates backed by route families for:
+The plate/rack header is its one real node; the grid is presentation decoration.
+It contains the actual fixed positions, including empty ones. Active placement
+controls where a tube is drawn. Historical edges retain their original slot
+endpoints. Missing geometry/history is explained instead of synthesized.
 
-- auth and Cognito callback/logout handling
-- the modern dashboard and search pages
-- operations views such as queue runtime, equipment, reagents, create flows, and admin
-- graph exploration and graph mutation helpers
+Playback groups recorded relationship changes only by their actual operation
+attribution. Native audit revisions close earlier placements; object modification
+times never substitute for edge history. Each event keeps its precise recorded
+time. Object descriptive fields are explicitly the current native revision,
+not a fabricated reconstruction of every historical property.
 
-The Bloom graph browser uses `/dindex2` and `/api/graph/*`. Separately, `bloom_lims/tapdb_dag.py` mounts native TapDB DAG v2 under `/api/dag/v2/*` for consumers such as Kahlo. Mount failure aborts startup; consumers require the advertised `tapdb.dag_v2` extension and exact `dag:v2` contract.
+The viewer supports full-width resizing, grouped containment dragging,
+independent material offsets in parallel lanes, click details, pulsed ancestor/
+descendant tracing, forward rates of 0.2×/0.5×/1×/2×/5× and optional fit-on-step.
+Local movement changes display coordinates, not fixed positions or ownership.
 
-### Domain Layer: `bloom_lims/domain`
+Saved queries and independent views are native generic objects with native
+lineage bindings/variants. Query definitions select registered read-only
+executors; arbitrary SQL and stored credentials are not accepted. View v2 JSON
+contains presentation-only selectors, lanes, offsets, visibility, viewport and
+replay preferences. It cannot assert replacement relationships or geometry.
+Creator/admin revision guards govern edits; tenant readers may run shared
+queries and make their own variants. Read-only delegated credentials can use
+the explicitly read-only saved execution routes.
 
-The domain layer is where Bloom's narrow ownership becomes concrete:
+Kahlo's Bloom labware read requires an explicit credential tenant matching the
+returned projection. Its native federated DAG contract remains a separate
+configured source read boundary. No cross-service tenant alias is inferred.
+Kahlo owns its own federated saved definitions and never writes Bloom business
+records through this viewer.
 
-| Module group | Current responsibility |
-| --- | --- |
-| `containers.py`, `content.py`, `equipment.py`, `external_specimens.py` | material/object state management |
-| `lab_actions.py` | temporary operator actions that create and link extraction plates, sequencing-library plates, pool tubes, sequencing run sets, CSV exports, and barcode print jobs without driving workflow queues |
-| `execution_queue.py`, `execution_actions.py` | queue-centric runtime behavior |
-| `beta_lab*.py`, `beta_actions.py` | beta queue/lab flows and staged material operations |
-| `workflows.py`, `object_sets.py` | older concepts that still exist in code but are not current mounted product surfaces |
-| `files.py`, `utils.py`, `base.py` | supporting infrastructure and shared helpers |
+## Application composition and configuration
 
-### Auth Layer: `bloom_lims/auth`
+The app factory mounts the versioned labware/auth/printing APIs, current GUI
+page shells, health/observability, static assets, native DAG v2 and the embedded
+TapDB app. Native DAG mounting and its advertised contract are required at
+startup. Native administration is restricted to admins; the saved-definition
+API routes admit authorized readers under their native ownership rules.
 
-Bloom's current auth split is:
+Every deployment supplies `BLOOM_DEPLOYMENT_CODE`, an absolute
+`BLOOM_CONFIG_PATH`, explicit config root, the native TapDB config and registry
+paths, physical database/schema, domain/issuer/profile, finite tenant allowance,
+auth/network settings and storage paths. The runtime does not discover another
+service target after a failure.
 
-- browser session auth through Cognito Hosted UI helpers from `daylily-auth-cognito`
-- API token auth resolved by Bloom's own token service and RBAC
-- group service wrappers around TapDB-backed group membership
+`bloom config apply --input /absolute/path/to/prepared.yaml` installs a complete
+explicitly supplied configuration at the selected destination. An existing
+file requires `--replace-existing`. This command validates the supplied content
+and installs it; it does not merge deployments, discover identities, seed a
+database or restart a running service.
 
-Roles are `READ_ONLY`, `READ_WRITE`, and `ADMIN`. Group codes such as `API_ACCESS`, `ENABLE_ATLAS_API`, and `ENABLE_URSA_API` are used as feature gates, especially for external integration routes.
+Container startup initializes the explicit Bloom/native CLI contexts and
+requires the already prepared schema/templates. Native operator preparation is
+separate: schema application, insert-only template seed, runtime-role bootstrap
+and receipt-based scope binding have their own published commands and
+permissions. `bloom db build --target local` is limited to a declared local
+configuration and does not provision Aurora. Operator failures retain their
+native return status; there is no raw-SQL or guessed-config fallback.
 
-### Integration Layer: `bloom_lims/integrations`
+## Retired implementation and delivery boundary
 
-Current notable integrations:
+The active service no longer includes the queue/workflow engine, generic object
+CRUD wrappers, custom ORM adapter, old Atlas/beta-lab bridge, legacy graph helper
+routes or spreadsheet action wizard. The removed UI/API surfaces are enumerated
+in [GUI](gui.md) and [APIs](apis.md). Historical catalogs, release evidence and
+old deployment data remain distinct from the fresh model.
 
-| Integration | Current boundary |
-| --- | --- |
-| Atlas | reference validation, container context lookup, status-event push, and best-effort outbound Bloom events |
-| Dewey | authenticated artifact registration client |
-| Zebra Day | printer listing, label profile discovery, and print-job submission |
-| TapDB mount | public GUI host-session bridge over the explicit existing runtime config |
+Native soft retirement preserves history and lineage. A fresh deployment does
+not imply deleting or rewriting the old database/container, migrating copied
+identities, or accepting old references as new records. Final tagged image
+builds and selected-service cutover are separate authorized deployment work.
 
-Bloom also exposes carrier tracking endpoints under `/api/v1/tracking`, with current FedEx-focused support plus placeholders for other carriers.
-
-## Persistence Model
-
-Bloom persists state through TapDB-managed PostgreSQL structures and namespaced config, not by hand-written one-off local DB bootstrap logic. The working model is:
-
-- templates define allowed object shapes and categories
-- object creation mints EUID-backed instances
-- authoritative lineage and containment relationships live in `generic_instance_lineage`
-- cross-service references use typed external-reference objects plus lineage
-- loaded template semantics are immutable; new semantics require new versions, while reviewed bookkeeping updates preserve identities
-- operator/runtime surfaces project queue state on top of the same core identity graph
-
-The `/lab-actions` surface follows the same persistence model. It composes existing templates and lineage records into operator-friendly extraction, library, pooling, and sequencing-run setup actions. It does not add tables or queue execution semantics. See [`lab_actions.md`](lab_actions.md) for the concrete template matrix and release boundaries.
-
-That is why Bloom feels like a foundation service rather than a vertical application. It stores the durable material graph that other services and operator workflows can interrogate.
-
-## Health, Observability, And Readiness
-
-Bloom exposes two overlapping health surfaces:
-
-- detailed health under `/health`, `/health/live`, `/health/ready`, and `/health/metrics`
-- orchestration aliases under `/healthz` and `/readyz`
-
-Readiness currently checks:
-
-- database connectivity
-- that the service is not in maintenance mode
-
-Observability endpoints add rollups for API health, per-endpoint health, DB probes, auth health, and anomaly tracking. These routes are protected by Bloom API auth rather than being anonymously public.
-
-## Security Boundaries
-
-Security-relevant boundaries in the current design:
-
-- GUI sessions use Cognito and a normalized session principal. Raw OAuth tokens are not stored in the session payload.
-- Browser routes and API routes have different auth paths, but they share the same Bloom role vocabulary.
-- External Atlas/Ursa routes require service-token auth plus group membership gates.
-- The TapDB GUI inherits Bloom session identity; ADMIN maps to TapDB admin, and READ_ONLY/READ_WRITE both map to TapDB user. Native TapDB route permissions apply; this is not a one-to-one Bloom role mapping.
-- Origin filtering and trusted-host middleware are enforced at the application edge.
-
-## Bloom As A Foundation Service
-
-Bloom is "material primitive authority," not the full LIS stack, because that split keeps the system legible:
-
-- Atlas owns order and intake context.
-- Bloom owns material state and lineage.
-- Dewey owns artifacts and artifact retrieval.
-- Zebra Day owns printing.
-- daycog owns shared Cognito lifecycle.
-- Dayhoff owns deployment and discoverability.
-
-That separation shows up directly in the codebase. The integrations are thin wrappers. The core data model stays in Bloom.
-
-## Retired And Historical Surfaces
-
-Some names remain in the repo as historical or unmounted modules, but they are not mounted as supported product surfaces today:
-
-- `/api/v1/workflows/*`
-- `/api/v1/worksets/*`
-- workflow GUI router mounts
-- the old `/graph` alias
-- retired controls and other legacy utility pages called out in `docs/old_docs/LEGACY_REMOVAL_GAP_REPORT.md`
-
-Use the current mounted routers as the source of truth for supported paths. Existing tests are reference material; their execution is governed by AGENTS.md.
+See [sequencing outputs and transfers](sequence-transfers.md) for run identity, OWY reporting and Dewey revision bindings.

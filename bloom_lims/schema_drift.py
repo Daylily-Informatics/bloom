@@ -17,12 +17,12 @@ def _utcnow() -> str:
 
 
 def _state_dir() -> Path:
-    try:
-        from cli_core_yo.runtime import get_context
+    from cli_core_yo.runtime import service_settings
 
-        return get_context().xdg_paths.state
-    except Exception:
-        return Path.home() / ".local" / "state" / "bloom"
+    from bloom_lims.cli import spec
+    from bloom_lims.config import get_user_config_path
+
+    return service_settings(spec, config=get_user_config_path()).xdg_paths.state
 
 
 def schema_drift_state_file() -> Path:

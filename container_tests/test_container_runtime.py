@@ -16,7 +16,7 @@ def test_docker_runtime_files_use_foreground_uv_and_no_legacy_runtime() -> None:
 
     assert "uv sync --frozen --no-dev --no-install-project" in dockerfile
     assert "uv sync --frozen --no-dev" in dockerfile
-    assert "USER lsmc" in dockerfile
+    assert "USER daylily" in dockerfile
     assert 'python", "-m", "bloom_lims.container_entry' in dockerfile
     assert ":latest" not in dockerfile
     assert "conda" not in dockerfile.lower()

@@ -1,0 +1,143 @@
+<section class="card mt-lg bench-screen" id="library-tools" aria-label="Sequencing library tools">
+  <div class="card-body">
+    <h2>Index plates and pooling</h2>
+    <div id="library-plan-context" aria-live="polite" hidden></div>
+    <details id="stock-map-tools" class="library-tool">
+      <summary>Prepare index stock plates</summary>
+      <form id="stock-map-form" class="labware-form">
+        <div class="library-fields">
+          <label>Sequencing platform<select name="platform"><option value="ILMN">Illumina</option><option value="ONT">ONT</option><option value="ULTIMA">Ultima</option></select></label>
+          <label>Index profile<select name="profile"></select></label>
+          <label>Map issued by<input name="namespace" required></label>
+          <label>Map name<input name="catalog" required></label>
+          <label>Map revision<input name="revision" required></label>
+        </div>
+        <label>Well-to-index map (CSV or TSV)<input type="file" name="file" required accept=".csv,.tsv"></label>
+        <small id="map-headers"></small>
+        <div class="labware-buttons"><button class="btn btn-outline" type="submit" value="preview">Preview map</button>
+          {% if page_config.can_write %}<button class="btn btn-primary" type="submit" value="register">Register map</button>{% endif %}
+        </div>
+      </form>
+      <div id="stock-map-result" role="status" aria-live="polite"></div>
+      {% if page_config.can_write %}
+      <form id="stock-copies" class="labware-form">
+        <h3>Make physical plates from a registered map</h3>
+        <div class="library-fields">
+          <label>Map EUID<input name="map" required></label>
+          <label>Plate name or prefix<input name="prefix" required></label>
+          <label>Number of copies<input name="count" type="number" min="1" step="1" value="1" required></label>
+        </div>
+        <button class="btn btn-outline" id="plan-use-map" type="button" hidden>Use this registered map for the Plan</button>
+        <details><summary>Link printed supplier barcodes</summary>
+          <label>Barcode issued by<input name="issuer"></label>
+          <label>One barcode per copy, in copy order<textarea name="barcodes" rows="3"></textarea></label>
+        </details>
+        <button class="btn btn-primary" type="submit">Create stock plates</button>
+      </form>
+      <div id="stock-copies-result" role="status" aria-live="polite"></div>
+      {% endif %}
+    </details>
+    <details id="pool-draw-tools" class="library-tool">
+      <summary>Record loading a flowcell or wafer from a pool</summary>
+      <div id="plan-draw-candidates" aria-live="polite"></div>
+      <div id="plan-acquisitions" hidden>
+        <h3>Expected acquisitions for this Test and platform</h3>
+        <p>Include every intended run and carrier before requesting a coverage forecast.</p>
+        <label>Run EUID and carrier EUID, one pair per line<textarea id="expected-acquisitions" rows="3"></textarea></label>
+        <label><input id="acquisitions-complete" type="checkbox">All expected acquisitions are accounted for</label>
+        <button class="btn btn-outline" id="acquisitions-save" type="button">Save expected acquisitions</button>
+      </div>
+      <form id="pool-draw-form" class="labware-form">
+        <div id="draw-resequencing-demands" aria-live="polite" hidden></div>
+        <label>Source pool tube EUID<input name="tube" required autocomplete="off"></label>
+        <button type="button" id="draw-load" class="btn btn-outline">Look up pool</button>
+        <div id="draw-members"></div>
+        {% if page_config.can_write %}
+        <div class="library-fields">
+          <label>Registered run EUID<input name="run" required autocomplete="off"></label>
+          <label>Flowcell or wafer EUID<input name="carrier" required autocomplete="off"></label>
+        </div>
+        <button type="submit" class="btn btn-primary">Record physical loading</button>
+        {% endif %}
+      </form>
+      <div id="draw-result" role="status" aria-live="polite"></div>
+    </details>
+    <details id="index-assignment-tools" class="library-tool">
+      <summary>Scan a stock plate and assign indexes</summary>
+      <form id="stock-index-form" class="labware-form">
+        <div id="stock-inspect"></div>
+        {% if page_config.can_write %}
+        <button class="btn btn-outline" id="plan-use-stock" type="button" hidden>Use this scanned stock plate for the Plan</button>
+        <label>Destination library plate EUID<input name="library_plate" required autocomplete="off"></label>
+        <label>Stock well → library well, one pair per line<textarea name="pairs" rows="3" placeholder="A01 B04&#10;A02 C05" required></textarea></label>
+        <button class="btn btn-primary" type="submit">Record index assignments</button>
+        {% endif %}
+      </form>
+      <div id="stock-index-result" role="status" aria-live="polite"></div>
+    </details>
+    <details id="pool-tools" class="library-tool">
+      <summary>Create a pool or add libraries to a pool</summary>
+      <section aria-label="Pooling queue">
+        <h3 id="pool-queue-title">Pooling queue</h3>
+        <div id="pool-queue-scopes" class="labware-buttons" aria-live="polite"></div>
+        <form id="pool-queue-filters" class="bench-filters">
+          <label>Platform<select name="platform"><option value="">All platforms</option><option value="ILMN">Illumina</option><option value="ONT">ONT</option><option value="ULTIMA">Ultima</option></select></label>
+          <label>Work requested<select name="request_kind"><option value="">All pooling work</option><option value="resequencing">Resequencing</option><option value="initial">Initial pooling</option><option value="top_off">Addition to an existing pool</option><option value="repool">Repooling</option></select></label>
+          <label>Work status<select name="state"><option value="open">Open</option><option value="fulfilled">Fulfilled</option><option value="all">All</option></select></label>
+          <button type="submit" class="btn btn-outline">Refresh pooling queue</button>
+        </form>
+        <div id="pool-queue-items" aria-live="polite"></div>
+        <button type="button" class="btn btn-outline" id="pool-queue-more" hidden>Show more pooling requests</button>
+        {% if page_config.can_write %}
+        <details><summary>Request manual pooling work</summary>
+          <form id="pool-demand-form" class="labware-form">
+            <label>Physical library content EUID<input name="library" required></label>
+            <div class="library-fields">
+              <label>Platform<select name="platform"><option value="ILMN">Illumina</option><option value="ONT">ONT</option><option value="ULTIMA">Ultima</option></select></label>
+              <label>Purpose<select name="purpose"><option value="production">Production</option><option value="ont_qc">ONT QC pool</option><option value="ont_production">ONT production pool</option></select></label>
+              <label>Request<select name="kind"><option value="initial">Initial pooling</option><option value="top_off">Addition to an existing pool</option><option value="repool">Repool in a new tube</option></select></label>
+            </div>
+            <label id="demand-related-pool" hidden><span></span><input name="related_pool"></label>
+            <label>Reason<input name="reason" required></label>
+            <button class="btn btn-primary" type="submit">Request pooling</button>
+          </form>
+          <div id="pool-demand-result" aria-live="polite"></div>
+        </details>
+        {% endif %}
+      </section>
+      <form id="pool-form" class="labware-form">
+        <h3>Compose the physical pool</h3>
+        <div class="library-fields">
+          <label>Sequencing platform<select name="platform"><option value="ILMN">Illumina</option><option value="ONT">ONT</option><option value="ULTIMA">Ultima</option></select></label>
+          <label>Pool purpose<select name="purpose"><option value="production">Production</option><option value="ont_qc">ONT QC pool</option><option value="ont_production">ONT production pool</option></select></label>
+          <label>Pool name<input name="poolname" required></label>
+          <label>Pool tube EUID<input name="tube" required autocomplete="off"></label>
+        </div>
+        <div class="labware-buttons"><button type="button" class="btn btn-outline" id="pool-load">Load pool tube</button></div>
+        <div id="pool-tube" aria-live="polite"></div>
+        <fieldset><legend>Add libraries from one or more plates</legend>
+          <div class="library-fields">
+            <label>Library plate EUID<input name="source_plate" autocomplete="off"></label>
+            <label>Well addresses<input name="wells" placeholder="A01, B03, H12"></label>
+          </div>
+          <button type="button" class="btn btn-outline" id="pool-add">Add wells to selection</button>
+          <ul id="pool-picks" class="library-pick-list"></ul>
+        </fieldset>
+        <p id="pool-policy" class="text-muted"></p>
+        <div class="labware-buttons">
+          <button class="btn btn-outline" type="submit" value="preview">Preview whole pool</button>
+          {% if page_config.can_write %}<button class="btn btn-primary" type="submit" value="evaluate">Evaluate proposed pool</button>{% endif %}
+        </div>
+      </form>
+      <div id="pool-result" aria-live="polite"></div>
+      <div id="pool-plan-candidates" aria-live="polite"></div>
+      <div id="pool-status" role="status" aria-live="polite"></div>
+      <div id="pool-observations" class="labware-form"></div>
+      {% if page_config.can_write %}<div class="labware-buttons">
+        <button class="btn btn-outline" id="pool-refresh" type="button" hidden>Refresh decision</button>
+        <button class="btn btn-outline" id="pool-retry-eval" type="button" hidden>Request evaluation</button>
+        <button class="btn btn-primary" id="pool-commit" type="button" hidden>Record physical pooling</button>
+      </div>{% endif %}
+    </details>
+  </div>
+</section>

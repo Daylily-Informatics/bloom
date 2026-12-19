@@ -1,112 +1,44 @@
 {% extends "modern/base.html" %}
-
-{% block title %}Dashboard - BLOOM LIMS{% endblock %}
-
+{% block title %}Bloom — labware workspace{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/modern/css/labware_forms.css">{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>Dashboard</h1>
-  <p class="text-muted">Welcome{% if udat.email %}, {{ udat.email.split('@')[0] }}{% endif %}</p>
+<div class="page-header"><div><h1>Labware workspace</h1><p class="text-muted">Find a recorded object, work with its contents, or follow its provenance.</p></div></div>
+<div class="labware-page-grid">
+  <section class="card"><div class="card-body">
+    <h2>Open an object</h2>
+    <form id="open-object" class="labware-form"><label>EUID <input name="euid" required placeholder="Scan or paste a persisted EUID"></label><div class="labware-buttons"><button class="btn btn-primary" name="destination" value="object">Object details</button><button class="btn btn-outline" name="destination" value="dag">Labware DAG</button></div></form>
+    <p><a href="/dindex2#labware-saved">Load a saved query or view</a></p>
+  </div></section>
+  <section class="card"><div class="card-body">
+    <h2>Find a well or rack slot</h2>
+    <form id="position-lookup" class="labware-form">
+      <label>Plate or rack EUID <input name="parent_euid" required></label>
+      <label class="labware-checkbox"><input type="checkbox" name="unassigned"> Unassigned rack — no row or column</label>
+      <div class="labware-fields"><label>Row <input name="row" placeholder="B" required></label><label>Column <input name="column" placeholder="01" required></label></div>
+      <button class="btn btn-primary">Find position and contents</button>
+    </form><div id="position-result" aria-live="polite"></div>
+  </div></section>
+  <section class="card"><div class="card-body">
+    <h2>Bench operations</h2><div class="labware-buttons">
+      <a class="btn btn-primary" href="/bench">Open bench queues</a>
+      <a class="btn btn-outline" href="/lab-actions?action=collection-tubes">Collection tube</a>
+      <a class="btn btn-outline" href="/lab-actions?action=objects">Create labware</a>
+      <a class="btn btn-outline" href="/lab-actions?action=materials">Fill a holder</a>
+      <a class="btn btn-outline" href="/lab-actions?action=transfers">Transfer / pool</a>
+      <a class="btn btn-outline" href="/lab-actions?action=placements">Move a tube</a>
+      <a class="btn btn-outline" href="/lab-actions?action=qc-results">Record QC</a>
+      <a class="btn btn-outline" href="/lab-actions?action=index-associations">Associate index</a>
+      <a class="btn btn-outline" href="/lab-actions?action=runs">Register run</a>
+      <a class="btn btn-outline" href="/lab-actions?action=workset">Create workset</a>
+      <a class="btn btn-outline" href="/lab-actions?action=print">Label request</a>
+    </div><p>Material transfers create new portions. Rack moves preserve tube and portion identities.</p>
+  </div></section>
+  <section class="card"><div class="card-body">
+    <h2>Find instances by template</h2>
+    <form id="template-lookup" class="labware-form"><label>Exact category / type / subtype / version <select name="template_code" required disabled><option value="">Loading catalog…</option></select></label><button class="btn btn-primary" disabled>Find instances</button></form><div id="template-result" aria-live="polite"></div>
+  </div></section>
 </div>
-
-{% if db_unavailable %}
-<div class="alert alert-warning mb-lg">
-  <i class="fas fa-triangle-exclamation"></i>
-  Database is currently unreachable. You are logged in, but live counts and recent items are temporarily unavailable.
-</div>
-{% endif %}
-
-<!-- Quick Stats -->
-<div class="grid grid-4 mb-lg">
-  <a href="/search?record_types=instance" class="stat-card">
-    <div class="card-icon highlight">
-      <i class="fas fa-cubes"></i>
-    </div>
-    <div class="stat-content">
-      <div class="stat-value">{{ stats.objects_total | default(0) }}</div>
-      <div class="stat-label">Objects</div>
-    </div>
-  </a>
-  
-  <a href="/equipment_overview" class="stat-card">
-    <div class="card-icon info">
-      <i class="fas fa-microscope"></i>
-    </div>
-    <div class="stat-content">
-      <div class="stat-value">{{ stats.equipment_total | default(0) }}</div>
-      <div class="stat-label">Equipment</div>
-    </div>
-  </a>
-  
-  <a href="/reagent_overview" class="stat-card">
-    <div class="card-icon warning">
-      <i class="fas fa-vial"></i>
-    </div>
-    <div class="stat-content">
-      <div class="stat-value">{{ stats.reagents_total | default(0) }}</div>
-      <div class="stat-label">Reagents</div>
-    </div>
-  </a>
-</div>
-
-<!-- Two Column Layout -->
-<div class="grid grid-2 mb-lg">
-  <!-- Recent Objects -->
-  <div class="card">
-    <div class="card-header">
-      <h3 class="card-title"><i class="fas fa-cubes"></i> Recent Objects</h3>
-      <a href="/search?record_types=instance" class="btn btn-outline btn-sm">View All</a>
-    </div>
-    <div class="card-body">
-      {% if recent_objects %}
-        <div class="list-group">
-          {% for item in recent_objects[:5] %}
-          <a href="/euid_details?euid={{ item.euid }}" class="list-item">
-            <div class="list-item-content">
-              <span class="badge badge-euid">{{ item.euid }}</span>
-              <span class="list-item-title">{{ item.name | default(item.subtype) }}</span>
-            </div>
-            <span class="badge badge-info">
-              {{ item.category | default('object') }}
-            </span>
-          </a>
-          {% endfor %}
-        </div>
-      {% else %}
-        <div class="empty-state">
-          <div class="empty-state-icon"><i class="fas fa-cubes"></i></div>
-          <p>No recent objects</p>
-        </div>
-      {% endif %}
-    </div>
-  </div>
-</div>
-
-<!-- Quick Actions -->
-<div class="card">
-  <div class="card-header">
-    <h3 class="card-title"><i class="fas fa-bolt"></i> Quick Actions</h3>
-  </div>
-  <div class="card-body">
-    <div class="quick-actions">
-      <a href="/equipment_overview" class="btn btn-outline"><i class="fas fa-microscope"></i> Equipment</a>
-      <a href="/reagent_overview" class="btn btn-outline"><i class="fas fa-vial"></i> Reagents</a>
-      <a href="/object_templates_summary" class="btn btn-outline"><i class="fas fa-cubes"></i> Templates</a>
-      <a href="/database_statistics" class="btn btn-outline"><i class="fas fa-chart-bar"></i> Statistics</a>
-      {% if udat.role | default('user') | lower == 'admin' %}
-      <a href="/admin" class="btn btn-outline"><i class="fas fa-cog"></i> Admin</a>
-      {% endif %}
-    </div>
-  </div>
-</div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-// Auto-refresh dashboard data every 60 seconds
-if (typeof BloomConfig !== 'undefined' && BloomConfig.refreshInterval) {
-  setInterval(() => {
-    location.reload();
-  }, BloomConfig.refreshInterval);
-}
-</script>
+<section class="card mt-lg"><div class="card-body"><h2>Active deployment catalog</h2><p id="catalog-status" role="status">Loading published catalog…</p><label>Filter templates <input id="catalog-filter" type="search" placeholder="Name, type or coordinates"></label><div id="catalog-list" class="labware-catalog"></div></div></section>
+{% include "modern/labware_config.html" %}
+<script src="/static/js/labware_api.js"></script><script src="/static/js/labware_dashboard.js"></script>
 {% endblock %}

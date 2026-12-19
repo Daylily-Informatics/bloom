@@ -1,14 +1,13 @@
 import os
 from io import BytesIO
-from pathlib import Path
 
 import boto3
 import pytest
 import requests_mock
+from bloom_lims.tapdb_adapter import BLOOMdb3
 from moto import mock_aws
 
 from bloom_lims.domain import BloomFile
-from bloom_lims.tapdb_adapter import BLOOMdb3
 
 
 @pytest.fixture
@@ -49,11 +48,8 @@ def test_create_file_no_data(bloom_file_instance):
 
 
 def test_create_file_with_data(bloom_file_instance):
-    data_path = Path("tests/test_pdf.pdf")
-    with open(data_path, "rb") as f:
-        file_data = BytesIO(f.read())
-
-    file_name = data_path.name
+    file_data = BytesIO(b"Public file upload fixture.\\n")
+    file_name = "example.txt"
     new_file = bloom_file_instance.create_file(
         file_metadata={"description": "Data test", "import_or_remote": "import"},
         file_data=file_data,
@@ -68,8 +64,10 @@ def test_create_file_with_data(bloom_file_instance):
     )
 
 
-def test_create_file_with_local_path(bloom_file_instance):
-    fn = "tests/test_png.png"
+def test_create_file_with_local_path(bloom_file_instance, tmp_path):
+    fixture = tmp_path / "example.txt"
+    fixture.write_bytes(b"Public file upload fixture.\\n")
+    fn = str(fixture)
     new_file = bloom_file_instance.create_file(
         file_metadata={"description": "Local path test", "import_or_remote": "import"},
         full_path_to_file=fn,
@@ -82,9 +80,7 @@ def test_create_file_with_local_path(bloom_file_instance):
 
 
 def test_create_file_with_url(bloom_file_instance):
-    url = (
-        "https://github.com/Daylily-Informatics/bloom/blob/20240603b/tests/test_png.png"
-    )
+    url = "https://example.invalid/fixtures/example.txt"
     with requests_mock.Mocker() as m:
         m.get(url, content=b"test content")
         new_file = bloom_file_instance.create_file(

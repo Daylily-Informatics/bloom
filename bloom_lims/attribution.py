@@ -16,7 +16,9 @@ class RequestIdentity:
     conflicted_sessions: list = field(default_factory=list)
 
 
-_identity: ContextVar[RequestIdentity | None] = ContextVar("bloom_write_identity", default=None)
+_identity: ContextVar[RequestIdentity | None] = ContextVar(
+    "bloom_write_identity", default=None
+)
 
 
 def begin_request():
@@ -32,35 +34,38 @@ def current_attribution():
     return state.attribution if state is not None else invocation_attribution()
 
 
+def request_identity_id() -> str:
+    state = _identity.get()
+    if state is None:
+        raise RuntimeError("Bloom request identity is required")
+    return state.request_id
+
+
 def verified_actor(*, kind: str, issuer: str, subject: str):
-    from bloom_lims.config import get_settings
     state = _identity.get()
     if state is None:
         raise RuntimeError("Bloom authenticated writes require request identity scope")
-    state.attribution = Attribution(kind, issuer, subject, get_settings().tapdb.owner_repo_name,
-                                    state.request_id, state.request_id)
+    state.attribution = Attribution(
+        kind, issuer, subject, "bloom", state.request_id, state.request_id
+    )
     return state.attribution
 
 
 def verified_session(request):
-    from daylily_auth_cognito.browser.session import load_session_principal
-    from bloom_lims.config import get_settings
-    principal = load_session_principal(request)
-    if principal is None:
+    from bloom_lims.gui.web_session import load_workforce_session
+
+    session = load_workforce_session(request)
+    if session is None:
         raise ValueError("Bloom write identity requires a verified session")
-    auth = get_settings().auth
-    if principal.auth_mode == "external_broker":
-        issuer = auth.external_broker.login_url
-    elif principal.auth_mode == "cognito":
-        issuer = f"https://cognito-idp.{auth.cognito_region}.amazonaws.com/{auth.cognito_user_pool_id}"
-    else:
-        raise ValueError("Unsupported authenticated writer mode")
-    return verified_actor(kind="human", issuer=issuer, subject=principal.user_sub)
+    return verified_actor(
+        kind="human", issuer=session.identity.issuer, subject=session.identity.subject
+    )
 
 
 def verified_token(token_id: str):
-    from bloom_lims.gui.web_session import build_bloom_web_session_config
-    issuer = build_bloom_web_session_config().public_base_url.rstrip("/") + "/auth/api-token"
+    from bloom_lims.gui.web_session import public_origin
+
+    issuer = public_origin() + "/auth/api-token"
     # This authenticates a delegated credential, not an asserted upstream human.
     return verified_actor(kind="service", issuer=issuer, subject=token_id)
 
@@ -68,7 +73,9 @@ def verified_token(token_id: str):
 @contextmanager
 def explicit_attribution(value: Attribution | None):
     """Snapshot one task's initiator; never inherit a reused executor's actor."""
-    token = _identity.set(RequestIdentity(value.request_id if value else str(uuid4()), value))
+    token = _identity.set(
+        RequestIdentity(value.request_id if value else str(uuid4()), value)
+    )
     try:
         yield
     finally:

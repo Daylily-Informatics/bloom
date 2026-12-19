@@ -14,13 +14,11 @@ WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential ca-certificates git libpq-dev \
     && rm -rf /var/lib/apt/lists/*
-COPY pyproject.toml uv.lock README.md ./
+COPY pyproject.toml uv.lock README.md LICENSE ./
 RUN unset SETUPTOOLS_SCM_PRETEND_VERSION && uv sync --frozen --no-dev --no-install-project
 
 COPY config ./config
-COPY auth ./auth
 COPY bloom_lims ./bloom_lims
-COPY scripts/bloom_tapdb10_runtime_verify.py ./scripts/bloom_tapdb10_runtime_verify.py
 COPY main.py ./main.py
 COPY static ./static
 COPY templates ./templates
@@ -42,15 +40,16 @@ ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-RUN addgroup --system lsmc && adduser --system --ingroup lsmc --home /app lsmc
+RUN addgroup --system daylily && adduser --system --ingroup daylily --home /app daylily
 WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libpq5 \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=builder --chown=lsmc:lsmc /app /app
-COPY --chown=lsmc:lsmc docker/entrypoint.sh /entrypoint.sh
-RUN chmod 0755 /entrypoint.sh
-USER lsmc
+COPY --from=builder --chown=daylily:daylily /app /app
+COPY --chown=daylily:daylily docker/entrypoint.sh /entrypoint.sh
+# The EC2 deployment runs this image under the Ubuntu host UID.
+RUN chmod -R a+rX /app && chmod 0755 /entrypoint.sh
+USER daylily
 
 EXPOSE 8912
 ENTRYPOINT ["/entrypoint.sh"]

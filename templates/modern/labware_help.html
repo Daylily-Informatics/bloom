@@ -1,0 +1,18 @@
+{% extends "modern/base.html" %}
+{% block title %}Bloom help{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/modern/css/labware_forms.css">{% endblock %}
+{% block content %}
+<section class="card"><div class="card-body"><h1>Recorded labware and provenance</h1>
+<p>Use the dashboard to open a native EUID, find the fixed well or rack slot at a row and column, or list instances of exact template coordinates. An unassigned rack has one permanent slot which can hold multiple tubes.</p>
+<p>Lab actions create objects, fill holders, transfer portions, move tubes, record QC, associate reagents, register runs, manage worksets and attach typed external references. Each form uses Bloom’s published API. The response supplies actual object, lineage and operation identities.</p>
+<p>A material portion has one direct owning holder. Transferring it creates a new portion derived from its inputs. Moving a whole tube preserves its tube and material EUIDs and records a new rack-placement relationship.</p>
+<p>For an original tube with a pending exit, open <a href="/bench">Bench queues</a> and select <strong>Original BioSpecimen Tube exit</strong>. A decision records permission. Recording disposal changes the tube status and closes its active placement. The tube and past locations remain in the record.</p>
+<p>In the DAG, arrows point from child to parent and time advances left to right. Playback follows recorded edge creation and revision history. Muted historical rack placements remain connected to their original permanent slots. Missing recorded history is identified explicitly.</p>
+<p>Drag a top-level labware header to move its displayed containment group. In parallel content mode, drag a material independently. Double-click a node to pulse its ancestor and descendant trace. These gestures only change presentation; save a view explicitly to retain them.</p>
+<p>Queries choose records. Independent views save layout, lanes, offsets, visibility, viewport and replay preferences. Tenant members may read and run shared definitions; their creator or an administrator may edit them. Create a variant to keep your own presentation.</p>
+<p>Open <a href="/lab-actions?action=print">Label request</a> to see the configured provider. When printing is disabled, Bloom acknowledges the request without sending or queuing it. When dispatch is enabled, select the lab, printer and label profile. Read Operation result for the provider response.</p>
+<h2 id="support">Report bug / Get support</h2>
+<p>Open <a href="internal tracking record" target="_blank" rel="noopener">Bloom in the Dayhoff Linear hierarchy (ENG-350)</a> and create a sub-issue there. Include the page link, what you expected, and what happened. Bloom does not submit or store a support ticket.</p>
+<div class="labware-buttons"><a class="btn btn-outline" href="/">Dashboard</a><a class="btn btn-outline" href="/lab-actions">Lab actions</a><a class="btn btn-outline" href="/dindex2">Labware DAG</a><a class="btn btn-outline" href="/docs">Published API</a></div>
+</div></section>
+{% endblock %}

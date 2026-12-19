@@ -1,0 +1,19 @@
+{
+  "templates": [
+    {
+      "name": "Bloom service anomaly",
+      "category": "data",
+      "type": "service-anomaly",
+      "subtype": "bloom",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "data_template",
+      "instance_polymorphic_identity": "data_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "properties": {},
+        "instantiation_layouts": []
+      }
+    }
+  ]
+}

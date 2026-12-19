@@ -13,22 +13,21 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
+import psutil
 import typer
-from cli_core_yo.certs import resolve_https_certs, shared_dayhoff_certs_dir
+from cli_core_yo.certs import resolve_https_certs
 from cli_core_yo.server import (
     display_host,
     latest_log,
     new_log_path,
-    read_pid,
-    stop_pid,
-    write_pid,
 )
 from rich.console import Console
 
-from bloom_lims.cli._registry_v2 import (
+from bloom_lims.cli._registry import (
     EXEMPT,
     EXEMPT_LONG_RUNNING,
     EXEMPT_MUTATING,
@@ -38,7 +37,6 @@ from bloom_lims.cli._registry_v2 import (
 from bloom_lims.config import (
     DEFAULT_BLOOM_WEB_PORT,
     apply_runtime_environment,
-    atlas_webhook_secret_warning,
     get_settings,
     get_tapdb_db_config,
 )
@@ -58,10 +56,12 @@ class LogService(str, Enum):
 
 
 def _state_dir() -> Path:
-    """Return the Bloom XDG state directory."""
-    from cli_core_yo.runtime import get_context
+    from cli_core_yo.runtime import service_settings
 
-    return get_context().xdg_paths.state
+    from bloom_lims.cli import spec
+    from bloom_lims.config import get_user_config_path
+
+    return service_settings(spec, config=get_user_config_path()).xdg_paths.state
 
 
 def _log_dir() -> Path:
@@ -69,7 +69,7 @@ def _log_dir() -> Path:
 
 
 def _pid_file() -> Path:
-    return _state_dir() / "server.pid"
+    return _state_dir() / "background-server.json"
 
 
 def _runtime_meta_file() -> Path:
@@ -85,9 +85,42 @@ def _latest_server_log() -> Path | None:
     return latest_log(_log_dir())
 
 
+def _save_background_server(pid: int) -> None:
+    record = {"pid": pid, "started": psutil.Process(pid).create_time()}
+    path = _pid_file()
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=path.parent, delete=False
+    ) as output:
+        json.dump(record, output)
+    os.replace(output.name, path)
+
+
+def _background_server() -> psutil.Process | None:
+    try:
+        record = json.loads(_pid_file().read_text(encoding="utf-8"))
+        if not isinstance(record, dict):
+            raise ValueError("Bloom requires a versioned background server record")
+        process = psutil.Process(record["pid"])
+        if process.create_time() != record["started"]:
+            return None
+        if process.cwd() != str(PROJECT_ROOT) or process.cmdline()[1:4] != [
+            "-m",
+            "uvicorn",
+            "main:app",
+        ]:
+            raise ValueError("Process record does not name this Bloom server")
+        return process
+    except (FileNotFoundError, psutil.NoSuchProcess):
+        return None
+    except (KeyError, TypeError, ValueError) as exc:
+        raise typer.BadParameter(
+            f"Invalid server state at {_pid_file()}. Identify and stop the managed process before replacing its record."
+        ) from exc
+
+
 def active_server_pid() -> tuple[int | None, Path]:
-    pid_file = _pid_file()
-    return read_pid(pid_file), pid_file
+    process = _background_server()
+    return (process.pid if process else None), _pid_file()
 
 
 def server_status_label() -> str:
@@ -107,12 +140,6 @@ def _runtime_host_and_port(default_port: int, default_host: str) -> tuple[str, i
         )
     )
     return host, port
-
-
-def _deployment_shared_certs_dir() -> Path:
-    from bloom_lims.config import _resolve_deployment_code
-
-    return shared_dayhoff_certs_dir(_resolve_deployment_code())
 
 
 def _write_runtime_meta(*, ssl_enabled: bool) -> None:
@@ -164,12 +191,36 @@ def start(
     ssl: bool = typer.Option(
         True,
         "--ssl/--no-ssl",
-        help="Serve over HTTPS with deployment-scoped certs",
+        help="Serve over HTTPS using the explicit --cert and --key pair",
     ),
     cert: str | None = typer.Option(None, "--cert", help="TLS certificate file"),
     key: str | None = typer.Option(None, "--key", help="TLS private key file"),
 ) -> None:
     """Start the BLOOM web UI."""
+    launch_server(
+        port=port,
+        host=host,
+        reload=reload,
+        background=background,
+        ssl=ssl,
+        cert=cert,
+        key=key,
+        container=False,
+    )
+
+
+def launch_server(
+    *,
+    port: int,
+    host: str,
+    reload: bool,
+    background: bool,
+    ssl: bool,
+    cert: str | None,
+    key: str | None,
+    container: bool,
+) -> None:
+    """Share startup configuration and validation across both launchers."""
     _ensure_dir()
     host, port = _runtime_host_and_port(port, host)
     shown_host = display_host(host)
@@ -185,8 +236,6 @@ def start(
         resolved = resolve_https_certs(
             cert_path=cert,
             key_path=key,
-            shared_certs_dir=_deployment_shared_certs_dir(),
-            generate_if_missing=False,
         )
         cert_file = resolved.cert_path
         key_file = resolved.key_path
@@ -206,14 +255,15 @@ def start(
         preflight_errors.append(f"TapDB config: {exc}")
 
     auth = settings.auth
-    if not auth.cognito_user_pool_id:
-        preflight_errors.append("auth.cognito_user_pool_id is empty")
-    if not auth.cognito_client_id:
-        preflight_errors.append("auth.cognito_client_id is empty")
-    if not auth.cognito_domain:
-        preflight_errors.append("auth.cognito_domain is empty")
-    if not auth.cognito_redirect_uri:
-        preflight_errors.append("auth.cognito_redirect_uri is empty")
+    if auth.mode == "cognito":
+        if not auth.cognito_user_pool_id:
+            preflight_errors.append("auth.cognito_user_pool_id is empty")
+        if not auth.cognito_client_id:
+            preflight_errors.append("auth.cognito_client_id is empty")
+        if not auth.cognito_domain:
+            preflight_errors.append("auth.cognito_domain is empty")
+        if not auth.cognito_redirect_uri:
+            preflight_errors.append("auth.cognito_redirect_uri is empty")
 
     if preflight_errors:
         console.print("[red]✗[/red] Startup aborted - missing required configuration:")
@@ -224,15 +274,6 @@ def start(
         )
         raise typer.Exit(1)
 
-    atlas_secret_warning = atlas_webhook_secret_warning(settings)
-    if atlas_secret_warning:
-        console.print(f"[yellow]⚠[/yellow] {atlas_secret_warning}")
-        console.print(
-            "   Configure it in [cyan]~/.config/bloom/config.yaml[/cyan] under "
-            "[cyan]atlas.webhook_secret[/cyan]."
-        )
-        console.log(atlas_secret_warning)
-
     pid, _ = active_server_pid()
     if pid:
         console.print(f"[yellow]⚠[/yellow] Server already running (PID {pid})")
@@ -242,10 +283,7 @@ def start(
         )
         return
 
-    cmd = [
-        sys.executable,
-        "-m",
-        "uvicorn",
+    uvicorn_args = [
         "main:app",
         "--host",
         host,
@@ -253,12 +291,20 @@ def start(
         str(port),
     ]
     if reload:
-        cmd.append("--reload")
+        uvicorn_args.append("--reload")
     if ssl and cert_file and key_file:
-        cmd.extend(["--ssl-keyfile", str(key_file), "--ssl-certfile", str(cert_file)])
+        uvicorn_args.extend(
+            ["--ssl-keyfile", str(key_file), "--ssl-certfile", str(cert_file)]
+        )
 
-    env = os.environ.copy()
-    env["PYTHONUNBUFFERED"] = "1"
+    from bloom_lims.config import get_user_config_path
+
+    runtime_env = {
+        "BLOOM_CONFIG_PATH": str(get_user_config_path()),
+        "PYTHONUNBUFFERED": "1",
+    }
+    cmd = [sys.executable, "-m", "uvicorn", *uvicorn_args]
+    env = {**os.environ, **runtime_env}
     _write_runtime_meta(ssl_enabled=ssl)
 
     if background:
@@ -278,7 +324,7 @@ def start(
                 console.print("[red]✗[/red] Server failed to start. Check logs:")
                 console.print(f"   [dim]{log_file}[/dim]")
                 raise typer.Exit(1)
-            write_pid(_pid_file(), proc.pid)
+            _save_background_server(proc.pid)
             console.print(f"[green]✓[/green] Server started (PID {proc.pid})")
             console.print(f"   URL: [cyan]{protocol}://{shown_host}:{port}[/cyan]")
             console.print(f"   Logs: [dim]{log_file}[/dim]")
@@ -289,28 +335,43 @@ def start(
 
     console.print(f"[cyan]Starting BLOOM UI on {host}:{port}...[/cyan]")
     console.print(f"   URL: [cyan]{protocol}://{shown_host}:{port}[/cyan]")
-    console.print("   Press Ctrl+C to stop\n")
     try:
-        subprocess.run(cmd, env=env, cwd=PROJECT_ROOT)
+        if container:
+            # Run the same Uvicorn CLI in PID 1. Its native server or worker
+            # supervisor receives TERM directly and retains UVICORN_* settings.
+            import uvicorn
+
+            os.chdir(PROJECT_ROOT)
+            os.environ.update(runtime_env)
+            uvicorn.main(args=uvicorn_args, prog_name="uvicorn", standalone_mode=False)
+            return
+        console.print("   Press Ctrl+C to stop\n")
+        subprocess.run(cmd, env=env, cwd=PROJECT_ROOT, check=True)
     except KeyboardInterrupt:
         console.print("\n[yellow]⚠[/yellow] Server stopped")
-    except Exception:
+    except (Exception, SystemExit):
         _clear_runtime_meta()
         raise
 
 
 @server_app.command("stop")
 def stop() -> None:
-    """Stop the BLOOM web UI."""
-    stopped, msg = stop_pid(_pid_file())
-    if stopped:
-        _clear_runtime_meta()
-        console.print(f"[green]✓[/green] {msg}")
-    elif "Permission" in msg:
-        console.print(f"[red]✗[/red] {msg}")
-        raise typer.Exit(1)
-    else:
-        console.print(f"[yellow]⚠[/yellow] {msg}")
+    """Request graceful shutdown of the Bloom web UI. Use status for completion."""
+    process = _background_server()
+    if process is None:
+        console.print("Bloom server is stopped")
+        return
+    try:
+        process.terminate()
+    except psutil.NoSuchProcess:
+        console.print("Bloom server is stopped")
+        return
+    # The process may still be draining. Status and start use its original
+    # PID and creation time until it exits. A new start replaces the record.
+    console.print(
+        f"Requested shutdown of Bloom server (PID {process.pid}). "
+        "Use bloom server status for completion."
+    )
 
 
 @server_app.command("status")

@@ -1,0 +1,91 @@
+{
+  "templates": [
+    {
+      "name": "Generic 1.5 mL microtube",
+      "category": "container",
+      "type": "tube",
+      "subtype": "generic-1-5-ml-microtube",
+      "version": "2.3",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Generic 1.5 mL microtube",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1,
+          "tube_written_details": {},
+          "nominal_volume_ml": 1.5
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "tube_written_details": {
+                "type": "object",
+                "properties": {
+                  "given_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "family_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "full_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "date_of_birth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "biological_sex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mrn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collection_date_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "other_written_details": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  ]
+}

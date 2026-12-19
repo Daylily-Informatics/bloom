@@ -1,0 +1,60 @@
+{
+  "templates": [
+    {
+      "name": "Ordered bench fulfillment",
+      "category": "data",
+      "type": "bench-work",
+      "subtype": "fulfillment",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "data_template",
+      "instance_polymorphic_identity": "data_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Coordinates a single Plan start and its verified physical picks for an Atlas requested Test.",
+        "properties": {
+          "labware_contract": "bloom.labware/v2"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Required fulfillment input",
+      "category": "data",
+      "type": "bench-work",
+      "subtype": "source-selection",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "data_template",
+      "instance_polymorphic_identity": "data_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Groups interchangeable gDNA contributions for one required product input and records the versioned source selection.",
+        "properties": {
+          "labware_contract": "bloom.labware/v2"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  ]
+}

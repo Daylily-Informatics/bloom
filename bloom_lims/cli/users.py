@@ -1,178 +1,278 @@
-"""Bloom-specific user commands."""
+"""Tenant administrator appointments and separately authorized native operations."""
 
 from __future__ import annotations
 
 import json
-from enum import Enum
+import os
+from pathlib import Path
 from typing import TYPE_CHECKING
+from uuid import UUID
 
+import httpx
 import typer
-from daylily_tapdb.user_store import create_or_get, get_by_login_or_email
+from daylily_auth_cognito.errors import InvalidCredentials, Unavailable
+
+from bloom_lims.auth.appointments import consume_approval, current_native_admin
+from bloom_lims.auth.native import native_authorization
+from bloom_lims.cli._registry import EXEMPT, EXEMPT_MUTATING, register_group_commands
+from bloom_lims.config import get_settings
+from bloom_lims.gui.web_session import public_origin
+from bloom_lims.native_runtime import database_session
 
 if TYPE_CHECKING:
     from cli_core_yo.registry import CommandRegistry
     from cli_core_yo.spec import CliSpec
 
-from bloom_lims.auth.rbac import API_ACCESS_GROUP, Role
-from bloom_lims.auth.repositories.tapdb.users import (
-    normalize_persisted_role,
-    set_user_role,
-)
-from bloom_lims.auth.services.groups import SYSTEM_GROUP_CODES, GroupService
-from bloom_lims.auth.services.user_api_tokens import (
-    TokenCreateInput,
-    UserAPITokenService,
-)
-from bloom_lims.cli._registry_v2 import EXEMPT_MUTATING, register_group_commands
-from bloom_lims.tapdb_adapter import BLOOMdb3
 
-users_app = typer.Typer(help="Bloom-specific user commands.", no_args_is_help=True)
-
-
-class TokenScope(str, Enum):
-    internal_ro = "internal_ro"
-    internal_rw = "internal_rw"
-    admin = "admin"
-
-
-@users_app.command("provision-local")
-def provision_local(
-    username: str = typer.Option(..., "--username", help="Username / login email"),
-    email: str = typer.Option("", "--email", help="Optional email override"),
-    name: str = typer.Option(..., "--name", help="Display name"),
-    role: str = typer.Option("admin", "--role", help="Role: admin or user"),
-    group: list[str] = typer.Option(
-        [], "--group", help="Repeatable local Bloom group code"
-    ),
-    as_json: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
-) -> None:
-    """Provision or update a local Bloom user and Bloom-local group membership."""
-    normalized_username = str(username).strip().lower()
-    normalized_email = str(email or username).strip().lower()
-    normalized_name = str(name).strip() or normalized_username
-    normalized_role = normalize_persisted_role(role, default="ADMIN") or "ADMIN"
-    requested_groups = []
-    seen_groups: set[str] = set()
-    for raw_group in group:
-        group_code = str(raw_group).strip().upper()
-        if not group_code or group_code in seen_groups:
-            continue
-        requested_groups.append(group_code)
-        seen_groups.add(group_code)
-
-    unsupported = sorted(set(requested_groups) - set(SYSTEM_GROUP_CODES))
-    if unsupported:
-        typer.echo(
-            "Unsupported Bloom local groups: " + ", ".join(unsupported),
-            err=True,
+def _proof(path: Path):
+    if not path.is_absolute():
+        raise typer.BadParameter(
+            "Use the absolute path of the private Login approval response"
         )
-        raise typer.Exit(1)
-
-    bdb = BLOOMdb3(app_username="cli-users")
     try:
-        user, _created = create_or_get(
-            bdb.session,
-            login_identifier=normalized_username,
-            email=normalized_email,
-            display_name=normalized_name,
-            role="admin" if normalized_role == "ADMIN" else "user",
-            cognito_username=normalized_email,
-        )
-        if not set_user_role(bdb.session, user.uid, normalized_role):
-            raise RuntimeError("Failed to persist canonical role")
+        with os.fdopen(
+            os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "r", encoding="utf-8"
+        ) as source:
+            if os.fstat(source.fileno()).st_mode & 0o077:
+                raise typer.BadParameter(
+                    "The Login approval file must be private to its owner"
+                )
+            approval = json.load(source)["approval"]
+        if not isinstance(approval, str) or not approval:
+            raise ValueError
+        return approval
+    except (OSError, ValueError, KeyError, TypeError):
+        raise typer.BadParameter(
+            "Supply the private JSON response containing a fresh Login approval"
+        ) from None
 
-        group_service = GroupService(bdb.session)
-        group_service.ensure_system_groups()
-        existing_groups = set(group_service.get_group_codes_for_user(str(user.uid)))
-        for group_code in requested_groups:
-            if group_code in existing_groups:
-                continue
-            group_service.add_user_to_group(
-                group_code=group_code,
-                user_id=str(user.uid),
-                added_by=str(user.uid),
+
+def _appointment(action, tenant_id, operation_id, approval_file):
+    auth = get_settings().auth
+    if auth.mode != "external_broker" or auth.external_broker.service_id != "bloom":
+        raise typer.BadParameter(
+            "Configure the registered Bloom service before using Login approvals"
+        )
+    url = public_origin() + "/api/v1/admin/appointments/" + action
+    try:
+        response = httpx.post(
+            url,
+            json={"tenant_id": str(tenant_id), "operation_id": str(operation_id)},
+            headers={"X-DAYLILY-Delegation": _proof(approval_file)},
+            verify=auth.external_broker.ca_bundle or True,
+            follow_redirects=False,
+        )
+        if not response.is_success:
+            raise typer.BadParameter(
+                f"Bloom returned HTTP {response.status_code}. For expired or consumed approvals, "
+                "ask Login for fresh proof with the same operation ID and unchanged request."
             )
-        bdb.session.commit()
-    except Exception as exc:
-        bdb.session.rollback()
-        typer.echo(f"Provision failed: {exc}", err=True)
-        raise typer.Exit(1) from exc
-    finally:
-        bdb.close()
-
-    payload = {
-        "uid": user.uid,
-        "euid": getattr(user, "euid", None),
-        "username": getattr(user, "username", normalized_username),
-        "email": getattr(user, "email", normalized_email),
-        "role": normalized_role,
-        "groups": requested_groups,
-    }
-    if as_json:
-        typer.echo(json.dumps(payload, indent=2, sort_keys=True))
-    else:
-        typer.echo(json.dumps(payload, sort_keys=True))
+        result = response.json()
+    except (httpx.HTTPError, ValueError):
+        raise typer.BadParameter(
+            "Appointment outcome unavailable. Obtain fresh proof and replay the same operation ID."
+        ) from None
+    typer.echo(json.dumps(result, sort_keys=True))
 
 
-@users_app.command("issue-token")
-def issue_token(
-    username: str = typer.Option(..., "--username", help="Username / login email"),
-    token_name: str = typer.Option(
-        ..., "--token-name", help="Display name for the token"
-    ),
-    scope: TokenScope = typer.Option(TokenScope.admin, "--scope", help="Token scope"),
-    expires_in_days: int = typer.Option(
-        30,
-        "--expires-in-days",
-        help="Token validity period in days",
-    ),
-    note: str = typer.Option("", "--note", help="Optional token note"),
-) -> None:
-    """Issue a user API token in the active Bloom namespace."""
-    bdb = BLOOMdb3(app_username="cli-users")
+def designate_first_owner(
+    tenant_id: UUID = typer.Option(..., "--tenant-id"),
+    operation_id: UUID = typer.Option(..., "--operation-id"),
+    approval_file: Path = typer.Option(..., "--approval-file"),
+):
+    """Record Login's named first-owner designation. This grants no native membership."""
+    _appointment("designate_first_owner", tenant_id, operation_id, approval_file)
+
+
+def accept_first_owner(
+    tenant_id: UUID = typer.Option(..., "--tenant-id"),
+    operation_id: UUID = typer.Option(..., "--operation-id"),
+    approval_file: Path = typer.Option(..., "--approval-file"),
+):
+    """Accept a recorded designation as that named administrator. Use a distinct acceptance approval."""
+    _appointment("accept_first_owner", tenant_id, operation_id, approval_file)
+
+
+def appoint_admin(
+    tenant_id: UUID = typer.Option(..., "--tenant-id"),
+    operation_id: UUID = typer.Option(..., "--operation-id"),
+    approval_file: Path = typer.Option(..., "--approval-file"),
+):
+    """Apply a Login administrator appointment where a current native administrator already exists."""
+    _appointment("appoint_admin", tenant_id, operation_id, approval_file)
+
+
+def _admin(tenant, operation_id, approval_file, action, intent):
     try:
-        owner = get_by_login_or_email(bdb.session, username, include_inactive=True)
-        if owner is None:
-            typer.echo(f"User not found: {username}", err=True)
-            raise typer.Exit(1)
-
-        service = UserAPITokenService(bdb.session)
-        service.groups.ensure_system_groups()
-        created = service.create_token(
-            owner_user_id=str(owner.uid),
-            actor_user_id=str(owner.uid),
-            actor_roles=[Role.ADMIN.value],
-            actor_groups=[Role.ADMIN.value, API_ACCESS_GROUP],
-            payload=TokenCreateInput(
-                token_name=token_name.strip(),
-                scope=scope.value,
-                expires_in_days=expires_in_days,
-                note=note.strip() or None,
-            ),
+        actor, receipt = consume_approval(
+            _proof(approval_file),
+            tenant_id=tenant,
+            operation_id=operation_id,
+            purpose=action,
+            request_id=str(operation_id),
         )
-        bdb.session.commit()
-    except PermissionError as exc:
-        bdb.session.rollback()
-        typer.echo(str(exc), err=True)
-        raise typer.Exit(1) from exc
-    finally:
-        bdb.close()
-
-    typer.echo(f"token_id={created.token.id}")
-    typer.echo(f"token_prefix={created.token.token_prefix}")
-    typer.echo(f"scope={created.token.scope}")
-    typer.echo(f"plaintext_token={created.plaintext_token}")
+        if receipt.get("request") != intent:
+            raise PermissionError(
+                "The approved native administrator request differs from the command"
+            )
+        return actor, receipt
+    except (InvalidCredentials, Unavailable, PermissionError, ValueError) as exc:
+        raise typer.BadParameter(str(exc)) from None
 
 
-def register(registry: CommandRegistry, spec: CliSpec) -> None:
-    """cli-core-yo plugin: register the users command group."""
-    _ = spec
+def kahlo_graph_reader(
+    admin_token_file: Path = typer.Option(..., "--admin-token-file"),
+):
+    """Look up the Kahlo reader in the existing administrator credential's native tenant."""
+    if not admin_token_file.is_absolute():
+        raise typer.BadParameter(
+            "Use the absolute private administrator credential path"
+        )
+    try:
+        with os.fdopen(
+            os.open(admin_token_file, os.O_RDONLY | os.O_NOFOLLOW),
+            "r",
+            encoding="ascii",
+        ) as src:
+            if os.fstat(src.fileno()).st_mode & 0o077:
+                raise typer.BadParameter(
+                    "The administrator credential file must be private"
+                )
+            token = src.read().removesuffix("\n")
+        if not token or not token.isprintable() or any(c.isspace() for c in token):
+            raise ValueError
+        response = httpx.get(
+            public_origin() + "/api/v1/admin/graph-readers/kahlo",
+            headers={"Authorization": f"Bearer {token}"},
+            follow_redirects=False,
+            verify=get_settings().auth.external_broker.ca_bundle or True,
+        )
+        if not response.is_success:
+            raise typer.BadParameter(
+                f"Bloom returned HTTP {response.status_code} for Kahlo membership"
+            )
+        result = response.json()
+    except (OSError, httpx.HTTPError, ValueError):
+        raise typer.BadParameter(
+            "The administrator credential or graph-reader endpoint is unavailable"
+        ) from None
+    typer.echo(json.dumps(result, sort_keys=True))
+
+
+def provision_identity(
+    tenant_id: UUID = typer.Option(..., "--tenant-id"),
+    issuer: str = typer.Option(
+        ..., "--issuer", help="Exact verified identity-provider issuer"
+    ),
+    subject: str = typer.Option(..., "--subject", help="Exact provider subject"),
+    email: str = typer.Option(..., "--email"),
+    name: str = typer.Option(..., "--name"),
+    group: list[str] = typer.Option(
+        ..., "--group", help="Repeat explicit canonical Bloom groups"
+    ),
+    approval_file: Path = typer.Option(..., "--approval-file"),
+    operation_id: UUID = typer.Option(..., "--operation-id"),
+):
+    """Provision a member as an existing native administrator. First setup requires explicit acceptance."""
+    intent = {
+        "issuer": issuer,
+        "subject": subject,
+        "email": email,
+        "name": name,
+        "groups": group,
+    }
+    actor, receipt = _admin(
+        tenant_id, operation_id, approval_file, "provision_identity", intent
+    )
+    with database_session(actor=actor, tenant_id=tenant_id) as session:
+        service = native_authorization(session, tenant_id=tenant_id)
+        current_native_admin(service, actor, receipt["actor"]["email"])
+        result = service.provision_receipt(
+            issuer=issuer, subject=subject, email=email, name=name, groups=group
+        )
+        session.commit()
+    typer.echo(json.dumps(result, sort_keys=True))
+
+
+def issue_token(
+    tenant_id: UUID = typer.Option(..., "--tenant-id"),
+    owner_euid: str = typer.Option(..., "--owner-euid"),
+    approval_file: Path = typer.Option(..., "--approval-file"),
+    operation_id: UUID = typer.Option(..., "--operation-id"),
+    token_name: str = typer.Option(..., "--token-name"),
+    scope: str = typer.Option(..., "--scope"),
+    expires_in_days: int = typer.Option(..., "--expires-in-days"),
+    credential_output: Path = typer.Option(
+        ..., "--credential-output", help="New absolute private file"
+    ),
+    note: str | None = typer.Option(None, "--note"),
+):
+    """Issue a separate scoped credential. Write its value only to a new private destination."""
+    if not credential_output.is_absolute():
+        raise typer.BadParameter("Use an absolute credential output path")
+    intent = {
+        "owner_euid": owner_euid,
+        "token_name": token_name,
+        "scope": scope,
+        "expires_in_days": expires_in_days,
+    }
+    actor, receipt = _admin(
+        tenant_id, operation_id, approval_file, "issue_token", intent
+    )
+    try:
+        fd = os.open(
+            credential_output,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+            0o600,
+        )
+    except OSError:
+        raise typer.BadParameter(
+            "The credential requires a new private output file"
+        ) from None
+    with os.fdopen(fd, "w", encoding="ascii") as destination:
+        with database_session(actor=actor, tenant_id=tenant_id) as session:
+            service = native_authorization(session, tenant_id=tenant_id)
+            principal = current_native_admin(service, actor, receipt["actor"]["email"])
+            result = service.issue_token(
+                owner_euid=owner_euid,
+                actor=principal,
+                name=token_name,
+                scope=scope,
+                expires_in_days=expires_in_days,
+                note=note,
+            )
+            destination.write(result.pop("plaintext_token") + "\n")
+            destination.flush()
+            session.commit()
+    token = result["token"]
+    metadata = {
+        key: token[key]
+        for key in (
+            "token_id",
+            "user_id",
+            "tenant_id",
+            "scope",
+            "status",
+            "expires_at",
+            "created_at",
+        )
+    }
+    if "audience" in token:
+        metadata["audience"] = token["audience"]
+    typer.echo(json.dumps(metadata, sort_keys=True))
+
+
+def register(registry: CommandRegistry, spec: CliSpec):
     register_group_commands(
         registry,
         "users",
-        "User management commands.",
+        "Native Bloom tenant identity operations.",
         [
-            ("provision-local", provision_local, EXEMPT_MUTATING),
+            ("designate-first-owner", designate_first_owner, EXEMPT_MUTATING),
+            ("accept-first-owner", accept_first_owner, EXEMPT_MUTATING),
+            ("appoint-admin", appoint_admin, EXEMPT_MUTATING),
+            ("provision-identity", provision_identity, EXEMPT_MUTATING),
+            ("kahlo-graph-reader", kahlo_graph_reader, EXEMPT),
             ("issue-token", issue_token, EXEMPT_MUTATING),
         ],
     )

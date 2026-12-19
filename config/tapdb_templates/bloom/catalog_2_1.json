@@ -1,0 +1,3797 @@
+{
+  "$comment": "Fresh Bloom vlfg-7 active catalog. The native issuer profile selects allocations. Retired catalogs are excluded from fresh seeds.",
+  "templates": [
+    {
+      "name": "Generic tube",
+      "category": "container",
+      "type": "tube",
+      "subtype": "generic",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Generic tube",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1,
+          "tube_written_details": {}
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "tube_written_details": {
+                "type": "object",
+                "properties": {
+                  "given_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "family_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "full_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "date_of_birth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "biological_sex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mrn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collection_date_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "other_written_details": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Mawi ISD-T-250 iSWAB-DNA collection tube \u2014 buccal",
+      "category": "container",
+      "type": "tube",
+      "subtype": "mawi-isd-t-250-iswab-dna-collection-tube-buccal",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Mawi ISD-T-250 iSWAB-DNA collection tube \u2014 buccal",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1,
+          "tube_written_details": {},
+          "manufacturer": "Mawi",
+          "catalog_number": "ISD-T-250",
+          "expected_content": "buccal"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "tube_written_details": {
+                "type": "object",
+                "properties": {
+                  "given_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "family_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "full_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "date_of_birth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "biological_sex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mrn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collection_date_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "other_written_details": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Plate well",
+      "category": "container",
+      "type": "well",
+      "subtype": "fixed-plate-well",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Plate well",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Fixed 96-well plate",
+      "category": "container",
+      "type": "plate",
+      "subtype": "fixed-plate-96",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Fixed 96-well plate",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "geometry": {
+            "rows": 8,
+            "columns": 12,
+            "row_labels": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F",
+              "G",
+              "H"
+            ],
+            "column_labels": [
+              "01",
+              "02",
+              "03",
+              "04",
+              "05",
+              "06",
+              "07",
+              "08",
+              "09",
+              "10",
+              "11",
+              "12"
+            ]
+          }
+        },
+        "instantiation_layouts": [
+          {
+            "relationship_type": "contains",
+            "child_templates": [
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} A01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} A02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} A03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} A04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} A05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} A06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} A07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} A08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} A09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} A10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} A11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} A12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} B01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} B02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} B03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} B04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} B05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} B06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} B07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} B08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} B09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} B10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} B11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} B12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} C01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} C02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} C03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} C04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} C05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} C06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} C07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} C08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} C09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} C10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} C11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} C12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} D01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} D02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} D03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} D04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} D05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} D06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} D07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} D08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} D09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} D10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} D11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} D12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} E01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} E02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} E03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} E04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} E05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} E06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} E07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} E08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} E09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} E10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} E11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} E12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} F01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} F02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} F03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} F04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} F05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} F06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} F07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} F08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} F09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} F10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} F11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} F12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} G01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} G02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} G03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} G04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} G05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} G06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} G07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} G08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} G09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} G10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} G11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} G12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} H01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} H02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} H03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} H04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} H05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} H06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} H07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} H08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} H09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} H10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} H11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/well/fixed-plate-well/2.1",
+                "name_pattern": "{parent_name} H12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Single-occupant rack slot",
+      "category": "container",
+      "type": "rack-slot",
+      "subtype": "single-occupant-rack-slot",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Single-occupant rack slot",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Multiple-occupant rack slot",
+      "category": "container",
+      "type": "rack-slot",
+      "subtype": "multiple-occupant-rack-slot",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Multiple-occupant rack slot",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": null,
+          "position": null
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Assigned 96-position tube rack",
+      "category": "container",
+      "type": "rack",
+      "subtype": "assigned-rack-96",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Assigned 96-position tube rack",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "geometry": {
+            "rows": 8,
+            "columns": 12,
+            "row_labels": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F",
+              "G",
+              "H"
+            ],
+            "column_labels": [
+              "01",
+              "02",
+              "03",
+              "04",
+              "05",
+              "06",
+              "07",
+              "08",
+              "09",
+              "10",
+              "11",
+              "12"
+            ]
+          }
+        },
+        "instantiation_layouts": [
+          {
+            "relationship_type": "contains",
+            "child_templates": [
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} A01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} A02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} A03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} A04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} A05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} A06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} A07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} A08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} A09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} A10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} A11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} A12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "A",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} B01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} B02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} B03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} B04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} B05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} B06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} B07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} B08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} B09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} B10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} B11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} B12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "B",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} C01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} C02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} C03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} C04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} C05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} C06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} C07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} C08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} C09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} C10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} C11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} C12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "C",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} D01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} D02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} D03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} D04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} D05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} D06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} D07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} D08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} D09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} D10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} D11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} D12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "D",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} E01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} E02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} E03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} E04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} E05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} E06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} E07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} E08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} E09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} E10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} E11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} E12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "E",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} F01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} F02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} F03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} F04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} F05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} F06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} F07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} F08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} F09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} F10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} F11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} F12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "F",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} G01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} G02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} G03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} G04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} G05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} G06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} G07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} G08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} G09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} G10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} G11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} G12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "G",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} H01",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "01"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} H02",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "02"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} H03",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "03"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} H04",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "04"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} H05",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "05"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} H06",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "06"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} H07",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "07"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} H08",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "08"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} H09",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "09"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} H10",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "10"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} H11",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "11"
+                    },
+                    "capacity": 1
+                  }
+                }
+              },
+              {
+                "template_code": "container/rack-slot/single-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} H12",
+                "json_addl": {
+                  "properties": {
+                    "labware_contract": "bloom.labware/v2",
+                    "position": {
+                      "row": "H",
+                      "column": "12"
+                    },
+                    "capacity": 1
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Unassigned tube rack",
+      "category": "container",
+      "type": "rack",
+      "subtype": "unassigned-rack",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Unassigned tube rack",
+        "properties": {
+          "labware_contract": "bloom.labware/v2"
+        },
+        "instantiation_layouts": [
+          {
+            "relationship_type": "contains",
+            "child_templates": [
+              {
+                "template_code": "container/rack-slot/multiple-occupant-rack-slot/2.1",
+                "name_pattern": "{parent_name} unassigned slot"
+              }
+            ]
+          }
+        ]
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Generic blood portion",
+      "category": "material",
+      "type": "specimen",
+      "subtype": "blood",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Generic blood portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "blood",
+          "quantity_state": "not recorded"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Generic saliva portion",
+      "category": "material",
+      "type": "specimen",
+      "subtype": "saliva",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Generic saliva portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "saliva",
+          "quantity_state": "not recorded"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Generic buccal portion",
+      "category": "material",
+      "type": "specimen",
+      "subtype": "buccal",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Generic buccal portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "buccal",
+          "quantity_state": "not recorded"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Generic gDNA portion",
+      "category": "material",
+      "type": "sample",
+      "subtype": "gdna",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Generic gDNA portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "gdna",
+          "quantity_state": "not recorded"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "ILMN library portion",
+      "category": "material",
+      "type": "library",
+      "subtype": "ilmn",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "ILMN library portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "sequencing library",
+          "platform": "ILMN"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "ILMN index reagent portion",
+      "category": "material",
+      "type": "reagent",
+      "subtype": "ilmn-dual-index",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "ILMN index reagent portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "sequencing index reagent",
+          "platform": "ILMN"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "ILMN library pool portion",
+      "category": "material",
+      "type": "pool",
+      "subtype": "ilmn-library",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "ILMN library pool portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "sequencing library pool",
+          "platform": "ILMN"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "ILMN flowcell",
+      "category": "container",
+      "type": "flowcell",
+      "subtype": "ilmn",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "ILMN flowcell",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1,
+          "platform": "ILMN"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "ILMN sequencing instrument",
+      "category": "equipment",
+      "type": "sequencer",
+      "subtype": "ilmn",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "equipment_template",
+      "instance_polymorphic_identity": "equipment_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "ILMN sequencing instrument",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "platform": "ILMN"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "ILMN sequencing run",
+      "category": "data",
+      "type": "sequencing-run",
+      "subtype": "ilmn",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "data_template",
+      "instance_polymorphic_identity": "data_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "ILMN sequencing run",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "platform": "ILMN",
+          "status": "registered"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "ONT library portion",
+      "category": "material",
+      "type": "library",
+      "subtype": "ont",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "ONT library portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "sequencing library",
+          "platform": "ONT"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "ONT index reagent portion",
+      "category": "material",
+      "type": "reagent",
+      "subtype": "ont-barcode",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "ONT index reagent portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "sequencing index reagent",
+          "platform": "ONT"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "ONT library pool portion",
+      "category": "material",
+      "type": "pool",
+      "subtype": "ont-library",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "ONT library pool portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "sequencing library pool",
+          "platform": "ONT"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "ONT flowcell",
+      "category": "container",
+      "type": "flowcell",
+      "subtype": "ont",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "ONT flowcell",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1,
+          "platform": "ONT"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "ONT sequencing instrument",
+      "category": "equipment",
+      "type": "sequencer",
+      "subtype": "ont",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "equipment_template",
+      "instance_polymorphic_identity": "equipment_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "ONT sequencing instrument",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "platform": "ONT"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "ONT sequencing run",
+      "category": "data",
+      "type": "sequencing-run",
+      "subtype": "ont",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "data_template",
+      "instance_polymorphic_identity": "data_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "ONT sequencing run",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "platform": "ONT",
+          "status": "registered"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "DNA quantification result",
+      "category": "data",
+      "type": "qc",
+      "subtype": "dna-quantification",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "data_template",
+      "instance_polymorphic_identity": "data_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "DNA quantification result",
+        "properties": {
+          "labware_contract": "bloom.labware/v2"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Library QC result",
+      "category": "data",
+      "type": "qc",
+      "subtype": "library-qc",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "data_template",
+      "instance_polymorphic_identity": "data_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Library QC result",
+        "properties": {
+          "labware_contract": "bloom.labware/v2"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Accession workset",
+      "category": "subject",
+      "type": "workset",
+      "subtype": "accession",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "subject_template",
+      "instance_polymorphic_identity": "subject_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Accession workset",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "purpose": "accession"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Extraction workset",
+      "category": "subject",
+      "type": "workset",
+      "subtype": "extraction",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "subject_template",
+      "instance_polymorphic_identity": "subject_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Extraction workset",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "purpose": "extraction"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Library Preparation workset",
+      "category": "subject",
+      "type": "workset",
+      "subtype": "library-preparation",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "subject_template",
+      "instance_polymorphic_identity": "subject_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Library Preparation workset",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "purpose": "library-preparation"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Sequencing workset",
+      "category": "subject",
+      "type": "workset",
+      "subtype": "sequencing",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "subject_template",
+      "instance_polymorphic_identity": "subject_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Sequencing workset",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "purpose": "sequencing"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Lab action receipt",
+      "category": "data",
+      "type": "operation",
+      "subtype": "lab-action",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "data_template",
+      "instance_polymorphic_identity": "data_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Lab action receipt",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "receipt_contract": "bloom.lab-action-receipt/v2"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  ]
+}

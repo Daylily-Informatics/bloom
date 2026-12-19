@@ -1,9 +1,0 @@
-{
-  "euid_prefixes": {
-    "default": "BD",
-    "execution": "BDT",
-    "operation": "BDX",
-    "quantification": "BDQ",
-    "library-index-assignment": "BDA"
-  }
-}

@@ -1,759 +1,457 @@
-from __future__ import annotations
+"""Broker callbacks use Cognito 4 signed cookies with native tenant membership."""
 
-import asyncio
-import os
-import sys
-import tempfile
-from pathlib import Path
+from copy import copy
+from time import time
 from types import SimpleNamespace
-from urllib.parse import parse_qs, urlparse
+from unittest.mock import AsyncMock, Mock
+from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 
+import httpx
 import pytest
-from daylily_auth_cognito.browser.session import SessionPrincipal
+from fastapi import Depends, FastAPI, Request
 from fastapi.testclient import TestClient
 
-_TEST_CONFIG_ROOT = Path(tempfile.mkdtemp(prefix="bloom-gui-auth-config-"))
-_TEST_UPLOAD_DIR = _TEST_CONFIG_ROOT / "uploads"
-_TEST_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-_TEST_CONFIG_PATH = _TEST_CONFIG_ROOT / "bloom-config.yaml"
-_TEST_CONFIG_PATH.write_text(
-    f"""
-storage:
-  upload_dir: "{_TEST_UPLOAD_DIR}"
-auth:
-  jwt_secret: "test-bloom-session-secret-explicit"
-""",
-    encoding="utf-8",
-)
-os.environ["BLOOM_CONFIG_PATH"] = str(_TEST_CONFIG_PATH)
-os.environ["BLOOM_DEV_AUTH_BYPASS"] = "true"
+from bloom_lims import config
+from bloom_lims.api.v1 import dependencies
+from bloom_lims.app import create_app
+from bloom_lims.auth import native
+from bloom_lims.gui import staff_session
+from bloom_lims.gui.deps import require_auth
+from bloom_lims.gui.routes import auth
+from bloom_lims.gui.web_session import COOKIE
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import main  # noqa: E402
-from auth.cognito.client import CognitoConfigurationError  # noqa: E402
-from bloom_lims.config import BloomSettings  # noqa: E402
-from bloom_lims.gui.routes.auth import SessionBootstrapError  # noqa: E402
-from bloom_lims.gui.web_session import (  # noqa: E402
-    _normalize_user_data,
-    build_bloom_web_session_config,
-)
-
-
-def _fake_cognito_config() -> SimpleNamespace:
-    return SimpleNamespace(
-        domain="example.auth.us-west-2.amazoncognito.com",
-        client_id="client-123",
-        client_secret="client-secret",
-        redirect_uri="https://localhost:8912/auth/callback",
-        logout_redirect_uri="https://localhost:8912/auth/logout",
-        scopes=["openid", "email", "profile"],
-        logout_url="/",
-    )
-
-
-class _FakeCognitoAuth:
-    def __init__(self, *, payload: dict | None = None):
-        self._payload = payload or {}
-        self.config = _fake_cognito_config()
-
-    def exchange_authorization_code(self, code: str) -> dict:
-        assert code == "auth-code"
-        return dict(self._payload)
-
-    def validate_token(self, token: str) -> dict:
-        payload = dict(self._payload)
-        assert token == payload.get("id_token", "id-token-123")
-        return {
-            "email": payload.get("email", "johnm@lsmc.com"),
-            "sub": payload.get("sub", "sub-123"),
-            "name": payload.get("name", "John M"),
-            "cognito:username": payload.get("cognito:username", "johnm@lsmc.com"),
-        }
-
-
-class _MappedCognitoAuth:
-    def __init__(self, payloads: dict[str, dict]):
-        self._payloads = payloads
-        self._token_payloads = {}
-        self.config = _fake_cognito_config()
-        for payload in payloads.values():
-            token = str(payload.get("id_token") or "").strip()
-            if token:
-                self._token_payloads[token] = payload
-
-    def exchange_authorization_code(self, code: str) -> dict:
-        payload = self._payloads.get(code)
-        assert payload is not None
-        return dict(payload)
-
-    def validate_token(self, token: str) -> dict:
-        payload = self._token_payloads.get(token)
-        assert payload is not None
-        return {
-            "email": payload["email"],
-            "sub": payload["sub"],
-            "name": payload["name"],
-            "cognito:username": payload["cognito:username"],
-        }
+ORIGIN = "https://localhost:8912"
+POST = {"Origin": ORIGIN}
 
 
 @pytest.fixture
-def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    monkeypatch.setenv("BLOOM_OAUTH", "yes")
-    return TestClient(
-        main.app, raise_server_exceptions=False, base_url="https://localhost:8912"
-    )
-
-
-def _begin_login(client: TestClient, next_path: str = "/") -> str:
-    response = client.get(f"/auth/login?next={next_path}", follow_redirects=False)
-    assert response.status_code in (302, 303)
-    location = response.headers["location"]
-    params = parse_qs(urlparse(location).query)
-    state = params.get("state", [""])[0]
-    assert state
-    return state
-
-
-def test_auth_callback_get_completes_login(
-    monkeypatch: pytest.MonkeyPatch, client: TestClient
-) -> None:
-    fake_auth = _FakeCognitoAuth(
-        payload={"id_token": "id-token-123", "access_token": "access-token-456"}
-    )
+def broker(monkeypatch):
+    settings = config.get_settings().auth
+    monkeypatch.setattr(settings, "mode", "external_broker")
     monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth._get_request_cognito_auth",
-        lambda _request: fake_auth,
-    )
-    monkeypatch.setattr(
-        "daylily_auth_cognito.browser.session.exchange_authorization_code_async",
-        lambda **kwargs: asyncio.sleep(
-            0, result=fake_auth.exchange_authorization_code(kwargs["code"])
+        settings,
+        "external_broker",
+        config.ExternalBrokerSettings(
+            login_url="https://login.example.test/login",
+            handoff_exchange_url="https://login.example.test/exchange",
+            service_id="bloom",
+            service_token="fixture",
+            callback_url="https://localhost:8912/auth/daylily/callback",
+            logout_url="https://login.example.test/logout",
         ),
     )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.get_allowed_domains", lambda: ["lsmc.com"]
+    tenant, subject = uuid4(), str(uuid4())
+    user = dict(
+        email="operator@staff.example.invalid",
+        canonical_user_id=subject,
+        tenant_id=str(tenant),
+        groups=["staff"],
+        email_verified=True,
     )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth._resolve_login_roles_and_groups",
-        lambda **_kwargs: (["ADMIN"], ["API_ACCESS"], "sub-123", "ADMIN"),
-    )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.get_user_preferences",
-        lambda email: {"email": email, "display_timezone": "UTC"},
-    )
-
-    state = _begin_login(client)
-    response = client.get(
-        f"/auth/callback?code=auth-code&state={state}", follow_redirects=False
-    )
-
-    assert response.status_code in (302, 303)
-    assert response.headers["location"] == "/"
-    assert client.cookies.get("bloom_session")
-    assert not client.cookies.get("session")
-
-
-def _external_broker_settings() -> BloomSettings:
-    return BloomSettings(
-        auth={
-            "mode": "external_broker",
-            "jwt_secret": "test-session-secret",
-            "external_broker": {
-                "service_id": "bloom",
-                "service_token": "bloom-service-token",
-                "login_url": "https://dev.login.lsmc.com:8916/auth/login",
-                "handoff_exchange_url": "https://dev.login.lsmc.com:8916/auth/handoff/consume",
-                "callback_url": "https://localhost:8912/auth/lsmc/callback",
-                "logout_url": "https://dev.login.lsmc.com:8916/auth/logout",
-            },
-        }
-    )
-
-
-def test_external_broker_session_config_uses_service_local_logout_uri(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    settings = _external_broker_settings()
-    monkeypatch.setattr("bloom_lims.gui.web_session.get_settings", lambda: settings)
-
-    session_config = build_bloom_web_session_config()
-
-    assert session_config.public_base_url == "https://localhost:8912"
-    assert session_config.logout_uri == "https://localhost:8912/auth/logout"
-
-
-def test_external_broker_handoff_uses_configured_ca_bundle(monkeypatch: pytest.MonkeyPatch):
-    from bloom_lims.gui.routes import auth as auth_routes
-
-    settings = _external_broker_settings()
-    settings.auth.external_broker.ca_bundle = "/tmp/bloom-ca.pem"
-    captured: dict[str, object] = {}
-
-    class FakeResponse:
-        status_code = 200
-
-        @staticmethod
-        def json() -> dict[str, object]:
-            return {"user": {"email": "johnm@lsmc.com"}}
-
-    class FakeAsyncClient:
-        def __init__(self, *, timeout: float, verify: object):
-            captured["timeout"] = timeout
-            captured["verify"] = verify
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *_args):
-            return None
-
-        async def post(self, url: str, *, json: dict[str, object], headers: dict[str, str]):
-            captured["url"] = url
-            captured["json"] = json
-            captured["headers"] = headers
-            return FakeResponse()
-
-    monkeypatch.setattr("bloom_lims.gui.routes.auth.get_settings", lambda: settings)
-    monkeypatch.setattr(auth_routes.httpx, "AsyncClient", FakeAsyncClient)
-
-    result = asyncio.run(auth_routes._exchange_external_broker_handoff("handoff-code"))
-
-    assert result["user"]["email"] == "johnm@lsmc.com"
-    assert captured["verify"] == "/tmp/bloom-ca.pem"
-    assert captured["json"] == {"code": "handoff-code"}
-    assert captured["headers"] == {
-        "Authorization": "Bearer bloom-service-token",
-        "X-LSMC-Service-ID": "bloom",
+    child = {
+        "service": "bloom",
+        "subject": subject,
+        "child_id": "fixture-child",
+        "expires_at": int(time()) + 1200,
     }
-
-
-def test_external_broker_login_and_callback_create_session(
-    monkeypatch: pytest.MonkeyPatch, client: TestClient
-) -> None:
-    settings = _external_broker_settings()
-    monkeypatch.setattr("bloom_lims.gui.routes.auth.get_settings", lambda: settings)
-    monkeypatch.setattr("bloom_lims.gui.web_session.get_settings", lambda: settings)
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth._resolve_login_roles_and_groups",
-        lambda **kwargs: (
-            ["ADMIN"],
-            ["API_ACCESS"],
-            kwargs.get("cognito_sub") or kwargs.get("email"),
-            "ADMIN",
-        ),
+    exchange = AsyncMock(
+        return_value={"service": "bloom", "user": user, "staff_session": child}
     )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.get_user_preferences",
-        lambda email: {"email": email, "display_timezone": "UTC"},
+    monkeypatch.setattr(auth, "_exchange_external_broker_handoff", exchange)
+    resolved = SimpleNamespace(
+        actor_issuer=settings.external_broker.login_url,
+        actor_subject=subject,
+        tenant_id=tenant,
+        principal_euid="fixture-principal",
+        roles=["READ_ONLY"],
+        groups=["staff"],
+        email=user["email"],
     )
+    membership = Mock(return_value=resolved)
+    monkeypatch.setattr(native, "resolve_verified_identity", membership)
+    monkeypatch.setattr(dependencies, "resolve_verified_identity", membership)
+    operations = []
+    errors = []
 
-    async def _exchange(code: str) -> dict:
-        assert code == "handoff-code"
-        return {
-            "user": {
-                "canonical_user_id": "email:johnm@lsmc.com",
-                "email": "johnm@lsmc.com",
-                "display_name": "John M",
-                "groups": ["lsmc:global-admin", "lsmc:bloom:admin"],
-                "roles": ["admin"],
-                "service_entitlements": [
-                    {"service": "bloom", "roles": ["admin"], "groups": []}
-                ],
-            }
+    def send(url, *, json, headers, **kwargs):
+        assert url == settings.external_broker.handoff_exchange_url
+        assert headers == {
+            "Authorization": "Bearer fixture",
+            "X-DAYLILY-Service-ID": "bloom",
         }
-
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth._exchange_external_broker_handoff", _exchange
-    )
-
-    login = client.get("/auth/login?next=/user_home", follow_redirects=False)
-
-    assert login.status_code in (302, 303)
-    location = login.headers["location"]
-    parsed = urlparse(location)
-    assert f"{parsed.scheme}://{parsed.netloc}{parsed.path}" == (
-        "https://dev.login.lsmc.com:8916/auth/login"
-    )
-    params = parse_qs(parsed.query)
-    assert params["service"] == ["bloom"]
-    assert params["next"] == ["/user_home"]
-    assert params["callback_url"] == ["https://localhost:8912/auth/lsmc/callback"]
-    state = params["state"][0]
-
-    callback = client.get(
-        f"/auth/lsmc/callback?code=handoff-code&state={state}",
-        follow_redirects=False,
-    )
-
-    assert callback.status_code in (302, 303)
-    assert callback.headers["location"] == "/user_home"
-    assert client.cookies.get("bloom_session")
-    already_logged_in = client.get("/login?next=/user_home", follow_redirects=False)
-    assert already_logged_in.status_code in (302, 303)
-    assert already_logged_in.headers["location"] == "/user_home"
-
-
-def test_external_broker_callback_requires_prior_login(
-    monkeypatch: pytest.MonkeyPatch, client: TestClient
-) -> None:
-    settings = _external_broker_settings()
-    monkeypatch.setattr("bloom_lims.gui.routes.auth.get_settings", lambda: settings)
-    monkeypatch.setattr("bloom_lims.gui.web_session.get_settings", lambda: settings)
-
-    response = client.get(
-        "/auth/lsmc/callback?code=handoff-code&state=missing",
-        follow_redirects=False,
-    )
-
-    assert response.status_code in (302, 303)
-    assert response.headers["location"].startswith("/auth/error?reason=invalid_state")
-
-
-def test_auth_callback_get_requires_prior_login_state(
-    monkeypatch: pytest.MonkeyPatch, client: TestClient
-) -> None:
-    fake_auth = _FakeCognitoAuth(
-        payload={"id_token": "id-token-123", "access_token": "access-token-456"}
-    )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth._get_request_cognito_auth",
-        lambda _request: fake_auth,
-    )
-    monkeypatch.setattr(
-        "daylily_auth_cognito.browser.session.exchange_authorization_code_async",
-        lambda **kwargs: asyncio.sleep(
-            0, result=fake_auth.exchange_authorization_code(kwargs["code"])
-        ),
-    )
-
-    response = client.get(
-        "/auth/callback?code=auth-code&state=missing", follow_redirects=False
-    )
-
-    assert response.status_code in (302, 303)
-    assert response.headers["location"].startswith("/auth/error?reason=invalid_state")
-
-
-def test_auth_callback_get_redirects_when_session_bootstrap_fails(
-    monkeypatch: pytest.MonkeyPatch, client: TestClient
-) -> None:
-    fake_auth = _FakeCognitoAuth(
-        payload={"id_token": "id-token-123", "access_token": "access-token-456"}
-    )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth._get_request_cognito_auth",
-        lambda _request: fake_auth,
-    )
-    monkeypatch.setattr(
-        "daylily_auth_cognito.browser.session.exchange_authorization_code_async",
-        lambda **kwargs: asyncio.sleep(
-            0, result=fake_auth.exchange_authorization_code(kwargs["code"])
-        ),
-    )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.get_allowed_domains", lambda: ["lsmc.com"]
-    )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth._resolve_login_roles_and_groups",
-        lambda **_kwargs: (_ for _ in ()).throw(
-            SessionBootstrapError(
-                "Bloom could not initialize your local access profile. Please try signing in again."
+        assert kwargs["follow_redirects"] is False
+        op = json["session"]
+        operations.append(op)
+        if errors:
+            return errors.pop(0)
+        if op["action"] == "revoke":
+            return httpx.Response(
+                200, json={"child_id": op["child_id"], "status": "revoked"}
             )
-        ),
-    )
+        return httpx.Response(200, json={"staff_session": child})
 
-    state = _begin_login(client)
-    response = client.get(
-        f"/auth/callback?code=auth-code&state={state}", follow_redirects=False
-    )
+    monkeypatch.setattr(staff_session.httpx, "post", send)
+    app = create_app()
 
-    assert response.status_code in (302, 303)
-    assert response.headers["location"].startswith(
-        "/auth/error?reason=session_bootstrap_failed"
-    )
+    @app.get("/fixture-staff")
+    @app.post("/fixture-staff")
+    def protected(request: Request):
+        return require_auth(request)
 
+    @app.get("/api/fixture-staff")
+    def private_read(user=Depends(dependencies.require_read)):
+        return user.dict()
 
-def test_auth_callback_get_redirects_exchange_errors(
-    monkeypatch: pytest.MonkeyPatch, client: TestClient
-) -> None:
-    monkeypatch.setattr(
-        "daylily_auth_cognito.browser.session.exchange_authorization_code_async",
-        lambda **_kwargs: (_ for _ in ()).throw(RuntimeError("code exchange failed")),
-    )
+    @app.post("/api/fixture-write")
+    def private_write(user=Depends(dependencies.require_write)):
+        return user.dict()
 
-    state = _begin_login(client)
-    response = client.get(
-        f"/auth/callback?code=auth-code&state={state}", follow_redirects=False
-    )
-
-    assert response.status_code in (302, 303)
-    assert response.headers["location"].startswith(
-        "/auth/error?reason=token_exchange_failed"
-    )
+    subapp = FastAPI()
+    subapp.add_api_route("/fixture", private_read)
+    app.mount("/fixture-mount", subapp)
+    with TestClient(app, base_url=ORIGIN, follow_redirects=False) as client:
+        client.operations = operations
+        client.errors = errors
+        yield client, exchange, membership, user
 
 
-def test_auth_callback_get_unexpected_error_redirects_cleanly(
-    monkeypatch: pytest.MonkeyPatch, client: TestClient
-) -> None:
-    fake_auth = _FakeCognitoAuth(
-        payload={"id_token": "id-token-123", "access_token": "access-token-456"}
-    )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth._get_request_cognito_auth",
-        lambda _request: fake_auth,
-    )
-    monkeypatch.setattr(
-        "daylily_auth_cognito.browser.session.exchange_authorization_code_async",
-        lambda **kwargs: asyncio.sleep(
-            0, result=fake_auth.exchange_authorization_code(kwargs["code"])
-        ),
-    )
-
-    def _explode(*_args, **_kwargs):
-        raise RuntimeError("boom")
-
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth._resolve_principal_from_token_payload", _explode
-    )
-
-    state = _begin_login(client)
-    response = client.get(
-        f"/auth/callback?code=auth-code&state={state}", follow_redirects=False
-    )
-
-    assert response.status_code in (302, 303)
-    assert response.headers["location"].startswith(
-        "/auth/error?reason=authentication_failed"
+def _callback(client, target="/work"):
+    response = client.get("/auth/login", params={"next": target})
+    assert response.status_code == 303
+    query = parse_qs(urlsplit(response.headers["location"]).query)
+    return client.get(
+        "/auth/daylily/callback", params={"state": query["state"][0], "code": "fixture"}
     )
 
 
-def test_auth_login_redirects_to_local_auth_error_when_cognito_is_misconfigured(
-    monkeypatch: pytest.MonkeyPatch, client: TestClient
-) -> None:
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.clear_bloom_session", lambda _request: None
-    )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.build_bloom_web_session_config",
-        lambda _request: (_ for _ in ()).throw(
-            CognitoConfigurationError("callback/logout mismatch")
-        ),
-    )
-
-    response = client.get("/auth/login?next=/worksets", follow_redirects=False)
-
-    assert response.status_code in (302, 303)
+def test_broker_session_requires_membership_and_verified_identity(broker):
+    client, exchange, membership, user = broker
+    result = _callback(client)
+    assert result.status_code == 303 and result.headers["location"] == "/work"
+    assert COOKIE in result.cookies
     assert (
-        response.headers["location"]
-        == "/auth/error?reason=cognito_sign_in_misconfigured&next=/worksets"
+        "HttpOnly" in result.headers["set-cookie"]
+        and "Secure" in result.headers["set-cookie"]
     )
-
-
-def test_auth_error_renders_human_readable_message(client: TestClient) -> None:
-    response = client.get(
-        "/auth/error?reason=cognito_logout_misconfigured",
-        follow_redirects=False,
-    )
-
-    assert response.status_code == 403
-    assert "Bloom cleared your local session" in response.text
-
-
-def test_auth_logout_redirects_to_local_auth_error_when_cognito_is_misconfigured(
-    monkeypatch: pytest.MonkeyPatch, client: TestClient
-) -> None:
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.build_bloom_web_session_config",
-        lambda _request: SimpleNamespace(
-            domain="", client_id="client-123", logout_uri="/"
-        ),
-    )
-
-    response = client.get("/auth/logout", follow_redirects=False)
-
-    assert response.status_code in (302, 303)
+    assert result.headers["cache-control"] == "no-store"
+    exchange.assert_awaited_once_with("fixture")
+    assert str(membership.call_args.kwargs["tenant_id"]) == user["tenant_id"]
+    assert membership.call_args.kwargs["subject"] == user["canonical_user_id"]
+    form = client.get("/auth/logout")
+    assert 'method="post" action="/auth/logout"' in form.text
+    assert form.headers["referrer-policy"] == "same-origin"
+    assert client.post("/auth/logout", headers={"Origin": "null"}).status_code == 403
+    assert client.post("/auth/logout").status_code == 403
+    assert not client.operations and COOKIE in client.cookies
     assert (
-        response.headers["location"]
-        == "/auth/error?reason=cognito_logout_misconfigured&next=/"
+        client.post("/auth/logout", headers=POST).headers["location"] == "/signed-out"
     )
+    assert client.operations == [
+        {
+            "action": "revoke",
+            "child_id": "fixture-child",
+            "subject": user["canonical_user_id"],
+        }
+    ]
+    assert COOKIE not in client.cookies
+    page = client.get("/signed-out")
+    assert page.status_code == 200 and 'href="/auth/login"' in page.text
 
 
-def test_auth_callback_post_requires_tokens(client: TestClient) -> None:
-    response = client.post("/auth/callback", json={})
-
-    assert response.status_code == 400
-    assert response.json() == {"detail": "No Cognito tokens provided."}
-
-
-def test_auth_callback_post_invalid_json_returns_clean_error(
-    client: TestClient,
-) -> None:
-    response = client.post(
-        "/auth/callback",
-        content="{not-json",
-        headers={"content-type": "application/json"},
-    )
-
-    assert response.status_code == 400
-    assert response.json() == {"detail": "Invalid callback payload"}
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"email_verified": False},
+        {"tenant_id": ""},
+        {"email": "operator@untrusted.test"},
+        {"groups": "staff"},
+    ],
+)
+def test_broker_rejects_nonworkforce_identity(broker, change):
+    client, exchange, membership, user = broker
+    user.update(change)
+    result = _callback(client)
+    assert "not_authorized" in result.headers["location"]
+    membership.assert_not_called()
+    assert COOKIE not in result.cookies
 
 
-def test_auth_callback_post_unexpected_error_returns_service_unavailable(
-    monkeypatch: pytest.MonkeyPatch, client: TestClient
-) -> None:
-    async def _explode(*_args, **_kwargs):
-        raise RuntimeError("boom")
-
-    monkeypatch.setattr("bloom_lims.gui.routes.auth._complete_cognito_login", _explode)
-
-    response = client.post("/auth/callback", json={"id_token": "id-token-123"})
-
-    assert response.status_code == 503
-    assert response.json() == {"detail": "Unable to complete login. Please try again."}
+def test_broker_denied_membership_and_state(broker):
+    client, exchange, membership, _ = broker
+    result = client.get("/auth/daylily/callback?state=unbound&code=fixture")
+    assert "invalid_state" in result.headers["location"]
+    exchange.assert_not_called()
+    membership.side_effect = PermissionError("No local role")
+    assert "not_authorized" in _callback(client).headers["location"]
+    assert COOKIE not in client.cookies
 
 
-def test_empty_allowed_domain_config_blocks_all(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        "bloom_lims.config.get_settings",
-        lambda: SimpleNamespace(auth=SimpleNamespace(cognito_allowed_domains=[])),
-    )
-
-    from bloom_lims.gui.deps import get_allowed_domains
-
-    assert get_allowed_domains() == ["__BLOCK_ALL__"]
+@pytest.mark.parametrize(
+    "path", ["//untrusted.test", "/%2Funtrusted.test", "/%5Cuntrusted.test"]
+)
+def test_only_local_redirects(broker, path):
+    assert _callback(broker[0], path).headers["location"] == "/"
 
 
-def test_resolve_login_roles_and_groups_blocks_missing_user_outside_autoprovision_domain(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.get_settings",
-        lambda: SimpleNamespace(
-            auth=SimpleNamespace(auto_provision_allowed_domains=["lsmc.com"])
-        ),
-    )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.resolve_user_record",
-        lambda *_args, **_kwargs: None,
-    )
-
-    class _FakeGroupService:
-        def __init__(self, _db):
-            pass
-
-        def ensure_system_groups(self):
-            return None
-
-        def resolve_user_roles_and_groups(self, *, user_id, role_hint):
-            if not role_hint:
-                raise PermissionError("missing explicit role")
-            return SimpleNamespace(roles=[role_hint], groups=[])
-
-    monkeypatch.setattr("bloom_lims.gui.routes.auth.GroupService", _FakeGroupService)
-
-    class _FakeBDB:
-        session = object()
-
-        def close(self):
-            return None
-
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.BLOOMdb3", lambda *_, **__: _FakeBDB()
-    )
-
-    from bloom_lims.gui.routes.auth import _resolve_login_roles_and_groups
-
-    with pytest.raises(
-        SessionBootstrapError, match="could not initialize your local access profile"
-    ):
-        _resolve_login_roles_and_groups(
-            email="new@daylilyinformatics.com",
-            cognito_sub="sub-123",
-            role_hint=None,
+def _starts(client, *paths):
+    requests = [
+        client.build_request("GET", "/auth/login", params={"next": path})
+        for path in paths
+    ]
+    states = []
+    for request in requests:
+        response = client.send(request)
+        query = parse_qs(urlsplit(response.headers["location"]).query)
+        assert query["service"] == ["bloom"]
+        header = response.headers["set-cookie"]
+        assert all(
+            value in header
+            for value in ("Secure", "HttpOnly", "SameSite=lax", "Path=/", "Max-Age=300")
         )
+        assert "Domain=" not in header and "__Host-bloom-handoff" not in header
+        states.append(query["state"][0])
+    return states
 
 
-def test_resolve_login_roles_and_groups_allows_missing_user_on_autoprovision_domain(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.get_settings",
-        lambda: SimpleNamespace(
-            auth=SimpleNamespace(auto_provision_allowed_domains=["lsmc.com"])
-        ),
+def _finish(client, state):
+    return client.get(
+        "/auth/daylily/callback", params={"state": state, "code": "fixture"}
+    )
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_overlapping_sign_ins_and_replays_preserve_current_account_and_other_attempts(
+    broker, reverse
+):
+    client, exchange, membership, user = broker
+    paths = ["/first", "/second"]
+    states = _starts(client, *paths)
+    order = [1, 0] if reverse else [0, 1]
+    for index in order:
+        exchange.return_value["staff_session"]["child_id"] = f"child-{index}"
+        assert _finish(client, states[index]).headers["location"] == paths[index]
+        assert client.get("/fixture-staff").json()["tenant_id"] == user["tenant_id"]
+        active = client.cookies[COOKIE]
+        assert "invalid_state" in _finish(client, states[index]).headers["location"]
+        assert client.cookies[COOKIE] == active
+    assert exchange.await_count == 2
+    user["tenant_id"] = str(uuid4())
+    assert "not_authorized" in _callback(client).headers["location"]
+    assert client.cookies[COOKIE] == active
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        {},
+        {"service": "atlas"},
+        {"subject": "another-user"},
+        {"expires_at": 1},
+        {"expires_at": "tomorrow"},
+    ],
+)
+def test_unbound_expired_and_cross_service_children_are_not_sessions(broker, value):
+    client, exchange, membership, _ = broker
+    if value:
+        exchange.return_value["staff_session"].update(value)
+    else:
+        exchange.return_value["staff_session"] = value
+    assert _callback(client).headers["location"].startswith("/auth/error")
+    assert COOKIE not in client.cookies
+    membership.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "field", ["access_purpose", "recipient_identity", "buyer_identity"]
+)
+def test_only_staff_handoffs_can_establish_bloom_identity(broker, field):
+    client, exchange, membership, _ = broker
+    exchange.return_value[field] = "other"
+    assert "not_authorized" in _callback(client).headers["location"]
+    membership.assert_not_called()
+
+
+def test_introspection_precedes_native_role_authorization_including_mounted_app(broker):
+    client, _, membership, user = broker
+    _callback(client)
+    for path in ("/fixture-staff", "/api/fixture-staff", "/fixture-mount/fixture"):
+        assert client.get(path).json()["roles"] == ["READ_ONLY"]
+    assert client.post("/api/fixture-write").status_code == 403
+    membership.return_value.roles = ["READ_WRITE"]
+    assert client.post("/api/fixture-write").status_code == 200
+    membership.return_value.principal_euid = "changed-principal"
+    assert client.get("/api/fixture-staff").status_code == 403
+    assert (
+        client.operations
+        == [
+            {
+                "action": "introspect",
+                "child_id": "fixture-child",
+                "subject": user["canonical_user_id"],
+            }
+        ]
+        * 6
+    )
+
+
+@pytest.mark.parametrize(
+    "status,body,expected",
+    [
+        (401, {"detail": "invalid service credential"}, 503),
+        (403, {"detail": "staff_access_denied"}, 403),
+        (503, {"detail": "staff_session_unavailable"}, 503),
+        (200, {"staff_session": {}}, 503),
+    ],
+)
+def test_refusal_or_outage_never_claims_the_user_signed_out(
+    broker, status, body, expected
+):
+    client, _, membership, _ = broker
+    _callback(client)
+    active = client.cookies[COOKIE]
+    client.errors.append(httpx.Response(status, json=body))
+    denied = client.get("/fixture-staff")
+    assert denied.status_code == expected and "location" not in denied.headers
+    assert client.cookies[COOKIE] == active and membership.call_count == 1
+    assert client.get("/fixture-staff").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "method,path,expected",
+    [
+        ("GET", "/fixture-staff?private=discard", 303),
+        ("POST", "/fixture-staff", 401),
+        ("GET", "/api/fixture-staff", 401),
+    ],
+)
+def test_parent_revocation_applies_on_next_access_without_replaying_a_write(
+    broker, method, path, expected
+):
+    client, _, membership, _ = broker
+    _callback(client)
+    client.errors.append(httpx.Response(401, json={"detail": "staff_session_ended"}))
+    response = client.request(method, path)
+    assert response.status_code == expected and COOKIE not in client.cookies
+    assert membership.call_count == 1 and len(client.operations) == 1
+    if expected == 303:
+        assert response.headers["location"] == "/login?next=/fixture-staff"
+    else:
+        assert "location" not in response.headers
+
+
+def test_explicit_bearer_does_not_inherit_or_depend_on_the_cookie(broker, monkeypatch):
+    client, _, membership, _ = broker
+    _callback(client)
+    machine = dependencies.APIUser.from_identity(
+        membership.return_value,
+        auth_source="token",
+        token_scope="internal_ro",
+        token_id="fixture-service",
     )
     monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.resolve_user_record",
-        lambda *_args, **_kwargs: None,
+        dependencies, "_authenticate_bloom_token", lambda request, token: machine
     )
-
-    class _FakeGroupService:
-        def __init__(self, _db):
-            pass
-
-        def ensure_system_groups(self):
-            return None
-
-        def resolve_user_roles_and_groups(self, *, user_id, role_hint):
-            if not role_hint:
-                raise PermissionError("missing explicit role")
-            return SimpleNamespace(roles=[role_hint], groups=["API"])
-
-    monkeypatch.setattr("bloom_lims.gui.routes.auth.GroupService", _FakeGroupService)
-
-    class _FakeBDB:
-        session = object()
-
-        def close(self):
-            return None
-
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.BLOOMdb3", lambda *_, **__: _FakeBDB()
+    headers = {"Authorization": "Bearer " + dependencies.TOKEN_PREFIX + "fixture"}
+    assert (
+        client.get("/api/fixture-staff", headers=headers).json()["auth_source"]
+        == "token"
     )
+    assert client.post("/api/fixture-write", headers=headers).status_code == 403
+    assert client.operations == []
 
-    from bloom_lims.gui.routes.auth import _resolve_login_roles_and_groups
 
-    roles, groups, user_id, persisted_role = _resolve_login_roles_and_groups(
-        email="new@lsmc.com",
-        cognito_sub="sub-123",
-        role_hint="READ_WRITE",
+def test_local_sign_out_cancels_pending_starts_and_retries_only_unconfirmed_revocation(
+    broker,
+):
+    client, exchange, _, _ = broker
+    _callback(client)
+    (pending,) = _starts(client, "/work")
+    delayed = next(
+        copy(cookie)
+        for cookie in client.cookies.jar
+        if cookie.name.startswith(staff_session.ATTEMPT_PREFIX)
     )
-
-    assert roles == ["READ_WRITE"]
-    assert groups == ["API"]
-    assert user_id == "sub-123"
-    assert persisted_role == "READ_WRITE"
-
-
-def test_normalize_user_data_strips_raw_tokens() -> None:
-    principal = SessionPrincipal(
-        user_sub="sub-123",
-        email="johnm@lsmc.com",
-        roles=["ADMIN"],
-        cognito_groups=["platform-admin", "bloom-admin"],
-        auth_mode="cognito",
+    client.errors.append(
+        httpx.Response(200, json={"status": "revoked", "child_id": "different"})
     )
-
-    normalized = _normalize_user_data(
-        {
-            "email": "johnm@lsmc.com",
-            "service_groups": ["API_ACCESS", "ENABLE_ATLAS_API"],
-            "access_token": "access-token",
-            "id_token": "id-token",
-            "refresh_token": "refresh-token",
-        },
-        principal,
+    failed = client.post("/auth/logout", headers=POST)
+    assert failed.status_code == 503 and "Retry sign-out" in failed.text
+    assert failed.headers["referrer-policy"] == "same-origin"
+    assert COOKIE not in client.cookies and delayed.name not in client.cookies
+    assert staff_session.RETRY in client.cookies
+    assert "Retry sign-out" in client.get("/signed-out").text
+    assert client.get("/auth/login").headers["location"] == "/auth/logout"
+    assert (
+        client.post("/auth/logout", headers=POST).headers["location"] == "/signed-out"
     )
-
-    assert "access_token" not in normalized
-    assert "id_token" not in normalized
-    assert "refresh_token" not in normalized
-    assert normalized["identity_groups"] == ["platform-admin", "bloom-admin"]
-    assert normalized["cognito_groups"] == ["platform-admin", "bloom-admin"]
-    assert normalized["service_groups"] == ["API_ACCESS", "ENABLE_ATLAS_API"]
-    assert normalized["groups"] == ["API_ACCESS", "ENABLE_ATLAS_API"]
+    assert (
+        client.operations[0] == client.operations[1]
+        and staff_session.RETRY not in client.cookies
+    )
+    client.cookies.jar.set_cookie(delayed)
+    assert "invalid_state" in _finish(client, pending).headers["location"]
+    assert exchange.await_count == 1
 
 
-def test_multiple_gui_clients_keep_distinct_sessions(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("BLOOM_OAUTH", "yes")
-    fake_auth = _MappedCognitoAuth(
-        {
-            "alice-1": {
-                "id_token": "id-token-alice-1",
-                "access_token": "access-token-alice-1",
-                "email": "alice@lsmc.com",
-                "sub": "alice-sub",
-                "name": "Alice",
-                "cognito:username": "alice@lsmc.com",
-            },
-            "alice-2": {
-                "id_token": "id-token-alice-2",
-                "access_token": "access-token-alice-2",
-                "email": "alice@lsmc.com",
-                "sub": "alice-sub",
-                "name": "Alice",
-                "cognito:username": "alice@lsmc.com",
-            },
-            "bob-1": {
-                "id_token": "id-token-bob-1",
-                "access_token": "access-token-bob-1",
-                "email": "bob@lsmc.com",
-                "sub": "bob-sub",
-                "name": "Bob",
-                "cognito:username": "bob@lsmc.com",
-            },
-        }
+@pytest.mark.parametrize("rotated_before", [False, True])
+def test_already_exchanged_callback_arriving_after_logout_cannot_restore_access(
+    broker, rotated_before
+):
+    client, exchange, _, _ = broker
+    if rotated_before:
+        assert client.post("/auth/logout", headers=POST).status_code == 303
+    assert _callback(client).status_code == 303
+    active = copy(next(c for c in client.cookies.jar if c.name == COOKIE))
+    exchange.return_value["staff_session"]["child_id"] = "delayed-child"
+    delayed = _callback(client)
+    assert (
+        delayed.status_code == 303 and staff_session.GENERATION not in delayed.cookies
     )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth._get_request_cognito_auth",
-        lambda _request: fake_auth,
-    )
-    monkeypatch.setattr(
-        "daylily_auth_cognito.browser.session.exchange_authorization_code_async",
-        lambda **kwargs: asyncio.sleep(
-            0, result=fake_auth.exchange_authorization_code(kwargs["code"])
-        ),
-    )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.get_allowed_domains", lambda: ["lsmc.com"]
-    )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth._resolve_login_roles_and_groups",
-        lambda **kwargs: (
-            ["READ_WRITE"],
-            [],
-            kwargs.get("cognito_sub") or kwargs.get("email"),
-            "READ_WRITE",
-        ),
-    )
-    monkeypatch.setattr(
-        "bloom_lims.gui.routes.auth.get_user_preferences",
-        lambda email: {"email": email, "display_timezone": "UTC"},
-    )
+    # The logout request was sent before the delayed callback response arrived.
+    client.cookies.jar.set_cookie(active)
+    assert client.post("/auth/logout", headers=POST).status_code == 303
+    assert client.operations[-1]["child_id"] == "fixture-child"
+    client.cookies.extract_cookies(delayed)
+    assert client.get("/fixture-mount/fixture").status_code == 401
+    assert COOKIE not in client.cookies and len(client.operations) == 1
+    assert _callback(client).status_code == 303
+    assert client.get("/fixture-staff").status_code == 200
 
-    alice_1 = TestClient(
-        main.app, raise_server_exceptions=False, base_url="https://localhost:8912"
-    )
-    alice_2 = TestClient(
-        main.app, raise_server_exceptions=False, base_url="https://localhost:8912"
-    )
-    bob = TestClient(
-        main.app, raise_server_exceptions=False, base_url="https://localhost:8912"
-    )
 
-    try:
-        for client, code, expected_email in [
-            (alice_1, "alice-1", "alice@lsmc.com"),
-            (alice_2, "alice-2", "alice@lsmc.com"),
-            (bob, "bob-1", "bob@lsmc.com"),
-        ]:
-            state = _begin_login(client)
-            response = client.get(
-                f"/auth/callback?code={code}&state={state}", follow_redirects=False
-            )
-            assert response.status_code in (302, 303)
-            home = client.get("/user_home")
-            assert home.status_code == 200
-            assert expected_email in home.text
+@pytest.mark.parametrize("marker", ["removed-early", "expired", "replaced"])
+def test_exit_marker_expiry_preserves_later_session_and_pending_sign_in(
+    broker, monkeypatch, marker
+):
+    client, exchange, _, _ = broker
+    lifetime = client.app.state.bloom_browser.sessions.lifetime
+    deadline = int(time()) + 30
+    clock = deadline - lifetime - staff_session.ATTEMPT_LIFETIME
+    monkeypatch.setattr(staff_session, "time", lambda: clock)
+    assert client.post("/auth/logout", headers=POST).status_code == 303
 
-        logout = alice_1.get("/auth/logout", follow_redirects=False)
-        assert logout.status_code in (302, 303)
-
-        alice_2_home = alice_2.get("/user_home")
-        bob_home = bob.get("/user_home")
-        alice_1_home = alice_1.get("/user_home", follow_redirects=False)
-
-        assert alice_2_home.status_code == 200
-        assert "alice@lsmc.com" in alice_2_home.text
-        assert bob_home.status_code == 200
-        assert "bob@lsmc.com" in bob_home.text
-        assert alice_1_home.status_code in {302, 303, 307}
-    finally:
-        alice_1.close()
-        alice_2.close()
-        bob.close()
+    clock = deadline - 30
+    assert _callback(client).status_code == 303
+    (state,) = _starts(client, "/work")
+    if marker == "replaced":
+        saved = [
+            copy(c) for c in client.cookies.jar if c.name != staff_session.GENERATION
+        ]
+        assert client.post("/auth/logout", headers=POST).status_code == 303
+        for cookie in saved:
+            client.cookies.jar.set_cookie(cookie)
+    else:
+        client.cookies.delete(staff_session.GENERATION)
+    clock = deadline - 1 if marker == "removed-early" else deadline
+    if marker == "expired":
+        assert client.get("/fixture-mount/fixture").status_code == 200
+        response = _finish(client, state)
+        assert response.headers["location"] == "/work"
+        assert staff_session.GENERATION not in response.cookies
+        assert client.get("/fixture-staff").status_code == 200
+    else:
+        count = len(client.operations)
+        assert client.get("/fixture-mount/fixture").status_code == 401
+        assert "invalid_state" in _finish(client, state).headers["location"]
+        assert len(client.operations) == count and exchange.await_count == 1

@@ -4,15 +4,20 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urljoin
 
 from daylily_tapdb.web import TapdbHostBridge, TapdbHostNavLink, create_tapdb_gui_app
 from fastapi import FastAPI
 
-from bloom_lims.config import apply_runtime_environment
+from bloom_lims.config import (
+    apply_runtime_environment,
+    get_settings,
+    get_tapdb_db_config,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -51,45 +56,6 @@ def load_tapdb_mount_config() -> TapDBMountConfig:
     return TapDBMountConfig(enabled=enabled, mount_path=mount_path)
 
 
-def _resolve_bloom_user_data(scope: dict[str, Any]) -> dict[str, Any] | None:
-    session = scope.get("session")
-    if not isinstance(session, dict):
-        return None
-    user_data = session.get("user_data")
-    if not isinstance(user_data, dict):
-        return None
-    email = str(user_data.get("email") or "").strip()
-    if not email:
-        return None
-    return user_data
-
-
-def _is_admin_user(user_data: dict[str, Any]) -> bool:
-    role = str(user_data.get("role") or "").strip().upper()
-    if role == "ADMIN":
-        return True
-    roles = user_data.get("roles")
-    if not isinstance(roles, list):
-        return False
-    return any(str(item).strip().upper() == "ADMIN" for item in roles)
-
-
-def _tapdb_user_from_bloom_user_data(user_data: dict[str, Any]) -> dict[str, Any]:
-    email = str(user_data.get("email") or "").strip().lower()
-    display_name = str(
-        user_data.get("display_name") or user_data.get("name") or email
-    ).strip()
-    return {
-        "uid": 0,
-        "username": email,
-        "email": email,
-        "display_name": display_name or email,
-        "role": "admin" if _is_admin_user(user_data) else "user",
-        "is_active": True,
-        "require_password_change": False,
-    }
-
-
 def _request_next_path(request: Any) -> str:
     next_path = str(request.url.path or "/")
     if request.url.query:
@@ -97,20 +63,64 @@ def _request_next_path(request: Any) -> str:
     return next_path
 
 
-def _tapdb_host_user(request: Any) -> dict[str, Any] | None:
-    from bloom_lims.gui.web_session import load_bloom_user_data
-    user_data = load_bloom_user_data(request)
-    if user_data is None:
+async def _tapdb_host_user(request: Any) -> dict[str, Any] | None:
+    from fastapi import HTTPException
+
+    from bloom_lims.api.v1.dependencies import get_api_user
+    from bloom_lims.attribution import current_attribution
+
+    try:
+        user = await get_api_user(request, credentials=None)
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            return None
+        raise
+    except (ValueError, LookupError, PermissionError) as exc:
+        raise HTTPException(403, str(exc)) from exc
+    if user is None:
         return None
-    from bloom_lims.attribution import verified_session
-    attribution = verified_session(request)
-    return {**_tapdb_user_from_bloom_user_data(user_data),
-            "actor_kind": attribution.actor_kind,
-            "actor_issuer": attribution.actor_issuer,
-            "actor_subject": attribution.actor_subject}
+    relative_path = request.url.path.removeprefix(load_tapdb_mount_config().mount_path)
+    saved_api = any(
+        relative_path == path or relative_path.startswith(path + "/")
+        for path in (
+            "/api/saved-queries",
+            "/api/dag-views",
+            "/api/saved-query-executors",
+        )
+    )
+    if not saved_api and not user.is_admin:
+        raise HTTPException(
+            403, "Native administration requires the administrator role"
+        )
+    saved_read_execution = (
+        request.method == "POST"
+        and re.fullmatch(r"/api/(?:saved-queries|dag-views)/[^/]+/run", relative_path)
+        is not None
+    )
+    if (
+        user.is_token_authenticated
+        and user.token_scope == "internal_ro"
+        and request.method != "GET"
+        and not saved_read_execution
+    ):
+        raise HTTPException(403, "This delegated credential is read-only")
+    attribution = current_attribution()
+    return {
+        "uid": user.user_id,
+        "username": user.email,
+        "email": user.email,
+        "display_name": user.email,
+        "tenant_id": str(user.tenant_id),
+        "role": "admin" if user.is_admin else "user",
+        "is_active": True,
+        "actor_kind": attribution.actor_kind,
+        "actor_issuer": attribution.actor_issuer,
+        "actor_subject": attribution.actor_subject,
+    }
 
 
 def _build_tapdb_host_bridge() -> TapdbHostBridge:
+    auth = get_settings().auth
     return TapdbHostBridge(
         auth_mode="host_session",
         service_name="bloom",
@@ -126,12 +136,24 @@ def _build_tapdb_host_bridge() -> TapdbHostBridge:
         resolve_user=_tapdb_host_user,
         nav_links=(
             TapdbHostNavLink(label="Dashboard", href="/"),
-            TapdbHostNavLink(label="Queue", href="/queue"),
-            TapdbHostNavLink(label="Graph", href="/graph"),
-            TapdbHostNavLink(label="Admin", href="/admin"),
+            TapdbHostNavLink(label="Lab actions", href="/lab-actions"),
+            TapdbHostNavLink(label="Graph", href="/dindex2"),
+            TapdbHostNavLink(label="API", href="/docs"),
         ),
         extra_stylesheets=("/static/modern/css/bloom_modern.css",),
-        extra_context=lambda _request: {"bloom_embedded": True},
+        template_override_dirs=(
+            Path(__file__).resolve().parents[2] / "templates" / "tapdb",
+        ),
+        extra_context=lambda _request: {
+            "bloom_embedded": True,
+            "font_static_root": "/static/modern/js",
+            "font_preferences_path": "/api/v1/me/preferences",
+            "account_preferences_url": urljoin(
+                auth.external_broker.login_url, "/account/preferences"
+            )
+            if auth.mode == "external_broker"
+            else "",
+        },
     )
 
 
@@ -147,11 +169,23 @@ def _load_tapdb_admin_app(
     if not candidate_config_path.is_absolute():
         raise RuntimeError("TapDB admin mount requires an absolute tapdb_config_path.")
     resolved_config_path = candidate_config_path.resolve()
-    _ = client_id, database_name
-    return create_tapdb_gui_app(
+    from bloom_lims.domain.labware_projection import labware_query_executors
+
+    cfg = get_tapdb_db_config()
+    from bloom_lims.domain.labware_presentation import presentation_router
+
+    executors = labware_query_executors(
+        domain_code=cfg["domain_code"], owner_repo_name=cfg["owner_repo_name"]
+    )
+    native_app = create_tapdb_gui_app(
         config_path=str(resolved_config_path),
         host_bridge=_build_tapdb_host_bridge(),
+        saved_query_executors=executors,
     )
+    native_app.app.include_router(
+        presentation_router(config_path=str(resolved_config_path), executors=executors)
+    )
+    return native_app
 
 
 def mount_tapdb_admin_subapp(app: FastAPI) -> TapDBMountConfig | None:

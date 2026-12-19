@@ -1,0 +1,156 @@
+{
+  "contentType": "application/vnd.gorules.decision",
+  "nodes": [
+    {
+      "id": "request",
+      "type": "inputNode",
+      "name": "Frozen Bloom pool proposal",
+      "content": {
+        "schema": "{\"type\":\"object\",\"properties\":{\"contract\":{\"type\":[\"string\",\"null\"]},\"purpose\":{\"type\":[\"string\",\"null\"]},\"pool_kind\":{\"type\":[\"string\",\"null\"]},\"platform\":{\"type\":[\"string\",\"null\"]},\"demux_scope\":{\"type\":[\"string\",\"null\"]},\"pool_euid\":{\"type\":[\"string\",\"null\"]},\"pool_revision\":{\"type\":[\"integer\",\"null\"]},\"destination_tube_euid\":{\"type\":[\"string\",\"null\"]},\"source_well_euids\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"scope_pools\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"pool_euid\":{\"type\":[\"string\",\"null\"]},\"pool_revision\":{\"type\":[\"integer\",\"null\"]}}}},\"excluded_library_euids\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"structural_issues\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":[\"string\",\"null\"]},\"message\":{\"type\":[\"string\",\"null\"]},\"library_euid\":{\"type\":[\"string\",\"null\"]},\"edge_euid\":{\"type\":[\"string\",\"null\"]},\"pool_euid\":{\"type\":[\"string\",\"null\"]},\"library_euids\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"material_euids\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}},\"members\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"library_euid\":{\"type\":[\"string\",\"null\"]},\"platform\":{\"type\":[\"string\",\"null\"]},\"profile\":{\"type\":[\"string\",\"null\"]},\"library_plate_euid\":{\"type\":[\"string\",\"null\"]},\"library_well_euid\":{\"type\":[\"string\",\"null\"]},\"stock_plate_euid\":{\"type\":[\"string\",\"null\"]},\"stock_well_euid\":{\"type\":[\"string\",\"null\"]},\"reagent_euid\":{\"type\":[\"string\",\"null\"]},\"index_edge_euid\":{\"type\":[\"string\",\"null\"]},\"map_euid\":{\"type\":[\"string\",\"null\"]},\"effective_label\":{\"type\":[\"string\",\"null\"]},\"member_kind\":{\"type\":[\"string\",\"null\"]},\"demux_scope\":{\"type\":[\"string\",\"null\"]},\"material_euid\":{\"type\":[\"string\",\"null\"]},\"operational_use\":{\"type\":[\"string\",\"null\"]},\"library_revision\":{\"type\":[\"integer\",\"null\"]},\"reagent_revision\":{\"type\":[\"integer\",\"null\"]},\"index_edge_revision\":{\"type\":[\"integer\",\"null\"]},\"sequencing_index\":{\"type\":[\"object\",\"null\"],\"properties\":{\"profile\":{\"type\":[\"string\",\"null\"]},\"i7_id\":{\"type\":[\"string\",\"null\"]},\"i7_sequence\":{\"type\":[\"string\",\"null\"]},\"i5_id\":{\"type\":[\"string\",\"null\"]},\"i5_sequence\":{\"type\":[\"string\",\"null\"]},\"barcode_id\":{\"type\":[\"string\",\"null\"]},\"barcode_sequence\":{\"type\":[\"string\",\"null\"]},\"Index_Barcode_Num\":{\"type\":[\"string\",\"null\"]},\"Index_Barcode_Sequence\":{\"type\":[\"string\",\"null\"]},\"Index2_Barcode_Num\":{\"type\":[\"string\",\"null\"]},\"Index2_Barcode_Sequence\":{\"type\":[\"string\",\"null\"]}}},\"effective_sequences\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"contributions\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"material_euid\":{\"type\":[\"string\",\"null\"]},\"origin\":{\"type\":[\"string\",\"null\"]},\"source_kind\":{\"type\":[\"string\",\"null\"]},\"source_well_euid\":{\"type\":[\"string\",\"null\"]},\"occurrence_id\":{\"type\":[\"string\",\"null\"]},\"pool_euid\":{\"type\":[\"string\",\"null\"]}}}}}}}}}"
+      },
+      "position": {
+        "x": 120,
+        "y": 150
+      }
+    },
+    {
+      "id": "compare",
+      "type": "functionNode",
+      "name": "Find every collision and unresolved source",
+      "content": {
+        "source": "type TextValue = string | null | undefined;\ntype FindingSeverity = \"information\" | \"pending\" | \"block\";\ntype Finding = {severity: FindingSeverity; code: string; message: string; library_euids: string[]; material_euids: string[]};\ntype ReagentSequence = \"i7_sequence\" | \"i5_sequence\" | \"barcode_sequence\" | \"Index_Barcode_Sequence\";\ntype ReagentLabel = \"barcode_id\" | \"Index_Barcode_Num\";\ntype AppliedIndex = Partial<Record<ReagentSequence | ReagentLabel | \"profile\" | \"i7_id\" | \"i5_id\" | \"Index2_Barcode_Num\" | \"Index2_Barcode_Sequence\", TextValue>>;\ntype Profile = {platform: string; sequences: ReagentSequence[]; label?: ReagentLabel};\ntype EvidenceId = \"library_plate_euid\" | \"library_well_euid\" | \"stock_plate_euid\" | \"stock_well_euid\" | \"reagent_euid\" | \"index_edge_euid\" | \"map_euid\";\ntype EvidenceRevision = \"library_revision\" | \"reagent_revision\" | \"index_edge_revision\";\ntype Contribution = {material_euid?: TextValue; origin?: TextValue; pool_euid?: TextValue};\ntype Member = Partial<Record<EvidenceId, TextValue>> & Partial<Record<EvidenceRevision, number | null>> & {\n  library_euid?: TextValue; platform?: TextValue; profile?: TextValue; member_kind?: TextValue;\n  demux_scope?: TextValue; sequencing_index?: AppliedIndex | null; effective_sequences?: string[];\n  effective_label?: TextValue; contributions?: Contribution[];\n};\ntype StructuralIssue = {code?: TextValue; message?: TextValue; library_euid?: TextValue; library_euids?: string[]; material_euids?: string[]};\ntype PoolInput = {pool_kind?: TextValue; purpose?: TextValue; demux_scope?: TextValue; platform?: TextValue;\n  scope_pools?: {pool_euid?: TextValue; pool_revision?: number | null}[];\n  structural_issues?: StructuralIssue[]; members?: Member[]};\ntype FindingInput = {lib: TextValue; material: string; origin: string; pool: TextValue};\ntype Signature = {sequences: string[]; label: string | null};\ntype Comparison = {physicalOnly: boolean; hasBlock: boolean; hasPending: boolean; findings: Finding[]; affected_library_euids: string[]};\n\nconst profiles: Record<string, Profile> = {\n  \"ilmn-dual\": { platform: \"ILMN\", sequences: [\"i7_sequence\", \"i5_sequence\"] },\n  \"ilmn-single-i7\": { platform: \"ILMN\", sequences: [\"i7_sequence\"] },\n  \"ont-barcode\": { platform: \"ONT\", sequences: [\"barcode_sequence\"], label: \"barcode_id\" },\n  \"ultima-primary\": { platform: \"ULTIMA\", sequences: [\"Index_Barcode_Sequence\"], label: \"Index_Barcode_Num\" }\n};\nconst text = (value: unknown): value is string => typeof value === \"string\" && value.trim().length > 0;\nconst unique = (values: TextValue[]): string[] => [...new Set(values.filter(text))].sort();\nconst revision = (value: unknown): value is number => typeof value === \"number\" && Number.isInteger(value) && value >= 0;\nfunction group<T>(table: Map<string, T[]>, key: string, value: T): void {\n  const groupValues = table.get(key);\n  if (groupValues) groupValues.push(value);\n  else table.set(key, [value]);\n}\nfunction effective(platform: TextValue, member: Member): Signature | null {\n  const index = member.sequencing_index;\n  const p = text(member.profile) ? profiles[member.profile] : undefined;\n  if (!p || p.platform !== platform || !index || typeof index !== \"object\") return null;\n  if (index.profile !== undefined && index.profile !== member.profile) return null;\n  if (member.profile === \"ilmn-single-i7\" && (text(index.i5_sequence) || text(index.i5_id))) return null;\n  if (platform === \"ULTIMA\" && (text(index.Index2_Barcode_Sequence) || text(index.Index2_Barcode_Num))) return null;\n  if (platform === \"ILMN\" && (!text(index.i7_id) || (member.profile === \"ilmn-dual\" && !text(index.i5_id)))) return null;\n  const sequences = p.sequences.map(k => {\n    const value = index[k];\n    return text(value) ? value.trim().toUpperCase() : \"\";\n  });\n  if (sequences.some(x => !/^[ACGT]+$/.test(x))) return null;\n  const stored = member.effective_sequences;\n  if (!Array.isArray(stored) || stored.length !== sequences.length ||\n      !sequences.every((value, i) => value === stored[i])) return null;\n  const labelValue = p.label ? index[p.label] : undefined;\n  const label = text(labelValue) ? labelValue.trim().toLowerCase() : null;\n  if (p.label && (!label || member.effective_label !== label)) return null;\n  return {sequences, label};\n}\nexport const handler = async (input: PoolInput): Promise<Comparison> => {\n  const findings: Finding[] = [];\n  function add(severity: FindingSeverity, code: string, message: string, libs: TextValue[] = [], materials: TextValue[] = []): void {\n    findings.push({severity, code, message, library_euids: unique(libs), material_euids: unique(materials)});\n  }\n  const members = Array.isArray(input.members) ? input.members : [];\n  const physicalOnly = input.pool_kind === \"physical_material\";\n  if (physicalOnly) {\n    add(\"information\", \"PHYSICAL_RECORDING_ONLY\", \"Material recording has no sequencing-pool eligibility.\");\n    return {physicalOnly, hasBlock: false, hasPending: false, findings, affected_library_euids: []};\n  }\n  const combined = input.purpose === \"common_demultiplexing_scope\";\n  const scopePools = new Set<string>();\n  if (combined) {\n    const pools = Array.isArray(input.scope_pools) ? input.scope_pools : [];\n    if (!pools.length || !text(input.demux_scope)) {\n      add(\"pending\", \"POOL_SCOPE_UNRESOLVED\", \"A common demultiplexing scope requires its declared scope and component pools.\");\n    }\n    for (const pool of pools) {\n      if (!pool || !text(pool.pool_euid) || !revision(pool.pool_revision) || scopePools.has(pool.pool_euid)) {\n        add(\"pending\", \"SCOPE_POOL_UNRESOLVED\", \"Each component needs a distinct physical pool identity and a frozen revision.\");\n      } else {\n        scopePools.add(pool.pool_euid);\n      }\n    }\n  }\n  if (input.pool_kind !== \"sequencing\" || (!combined && input.demux_scope !== \"physical_pool\")) {\n    add(\"pending\", \"POOL_SCOPE_UNRESOLVED\", \"A sequencing pool requires its whole physical demultiplexing scope.\");\n  }\n  if (!text(input.platform) || ![\"ILMN\", \"ONT\", \"ULTIMA\"].includes(input.platform)) {\n    add(\"pending\", \"PLATFORM_UNRESOLVED\", \"Select an approved platform and decoding profile.\");\n  }\n  if (!Array.isArray(input.structural_issues)) {\n    add(\"pending\", \"MEMBERSHIP_EVIDENCE_MISSING\", \"Bloom did not supply its structural evidence for the frozen scope.\");\n  } else for (const issue of input.structural_issues) {\n    if (!issue || typeof issue !== \"object\") {\n      add(\"pending\", \"UNRESOLVED_STRUCTURE\", \"The frozen snapshot contains an unreadable finding.\");\n      continue;\n    }\n    add(\"pending\", issue.code || \"UNRESOLVED_STRUCTURE\", issue.message || \"The frozen physical graph has unresolved structure.\",\n      [...(Array.isArray(issue.library_euids) ? issue.library_euids : []), issue.library_euid],\n      issue.material_euids || []);\n  }\n  if (members.length === 0) add(\"pending\", \"NO_LIBRARY_MEMBERS\", \"Identify all physical library members before sequencing.\");\n  const sequences = new Map<string, string[]>();\n  const i7groups = new Map<string, {lib: string; single: boolean}[]>();\n  const labels = new Map<string, string[]>();\n  const selections = new Map<string, FindingInput[]>();\n  const materialUses = new Map<string, FindingInput[]>();\n  const memberSignatures = new Map<string, string[]>();\n  for (const member of members) {\n    if (!member || typeof member !== \"object\") {\n      add(\"pending\", \"MEMBER_ID_UNRESOLVED\", \"A member has no readable identity.\");\n      continue;\n    }\n    const lib = member.library_euid;\n    if (!text(lib)) add(\"pending\", \"MEMBER_ID_UNRESOLVED\", \"A member is missing its library identity.\");\n    const contributions = Array.isArray(member.contributions) ? member.contributions : [];\n    if (!contributions.length) add(\"pending\", \"MEMBERSHIP_SOURCE_UNRESOLVED\", \"A member has no contribution provenance.\", [lib]);\n    for (const c of contributions) {\n      if (!c || !text(c.material_euid) || (c.origin !== \"existing\" && c.origin !== \"incoming\")) {\n        add(\"pending\", \"CONTRIBUTION_UNRESOLVED\", \"A selection needs its original material and prior or incoming origin.\", [lib]);\n        continue;\n      }\n      if (combined && (!text(c.pool_euid) || !scopePools.has(c.pool_euid))) {\n        add(\"pending\", \"MEMBER_POOL_UNRESOLVED\", \"Identify the frozen component pool for this common-scope membership.\", [lib], [c.material_euid]);\n      }\n      const selected = {lib, material:c.material_euid, origin:c.origin, pool:c.pool_euid};\n      if (text(lib)) group(selections, lib, selected);\n      group(materialUses, c.material_euid, selected);\n    }\n    if (member.member_kind !== \"library\" && member.member_kind !== \"indexed_control\") {\n      add(\"pending\", \"UNSUPPORTED_MEMBER\", \"Resolve this material or control before calling the sequencing pool eligible.\", [lib]);\n      continue;\n    }\n    if (!text(lib)) continue;\n    if (member.platform !== input.platform || member.demux_scope !== input.demux_scope) {\n      add(\"pending\", \"MEMBER_SCOPE_UNRESOLVED\", \"The member is outside the frozen platform or demultiplexing scope.\", [lib]);\n      continue;\n    }\n    const ids: EvidenceId[] = [\"library_plate_euid\",\"library_well_euid\",\"stock_plate_euid\",\"stock_well_euid\",\"reagent_euid\",\"index_edge_euid\",\"map_euid\"];\n    const revisions: EvidenceRevision[] = [\"library_revision\",\"reagent_revision\",\"index_edge_revision\"];\n    if (!ids.every(k => text(member[k])) || !revisions.every(k => revision(member[k]))) {\n      add(\"pending\", \"STOCK_ASSIGNMENT_UNRESOLVED\", \"Identify the physical stock, applied reagent, index edge and their owning revisions.\", [lib]);\n      continue;\n    }\n    const sig = effective(input.platform,member);\n    if (!sig) {\n      add(\"pending\", \"DECODING_IDENTITY_UNRESOLVED\", \"The pinned profile cannot establish a canonical decoding identity from this applied reagent.\", [lib]);\n      continue;\n    }\n    group(memberSignatures,lib,JSON.stringify(sig));\n    group(sequences, JSON.stringify(sig.sequences), lib);\n    if (input.platform === \"ILMN\") group(i7groups, sig.sequences[0], {lib, single:sig.sequences.length === 1});\n    if (sig.label) group(labels,sig.label,lib);\n  }\n  for (const [lib, occurrences] of selections) {\n    const existing = occurrences.some(c => c.origin === \"existing\");\n    const incoming = occurrences.filter(c => c.origin === \"incoming\");\n    const severalPools = combined && unique(occurrences.map(c => c.pool)).length > 1;\n    if (incoming.length > 1 || (existing && incoming.length) || severalPools) {\n      add(\"block\", \"LIBRARY_SELECTED_TWICE\", \"A physical library was selected repeatedly, through two pools, or again from the existing pool.\",\n          [lib], occurrences.map(c => c.material));\n    }\n  }\n  for (const [material, occurrences] of materialUses) {\n    const inCount = occurrences.filter(c => c.origin === \"incoming\").length;\n    const existing = occurrences.some(c => c.origin === \"existing\");\n    const severalPools = combined && unique(occurrences.map(c => c.pool)).length > 1;\n    if (inCount > 1 || (existing && inCount) || severalPools || unique(occurrences.map(c=>c.lib)).length > 1) {\n      add(\"block\", \"MATERIAL_SELECTED_TWICE\", \"One physical material occurs in multiple selected memberships.\", occurrences.map(c=>c.lib), [material]);\n    }\n  }\n  for (const [lib, identities] of memberSignatures) {\n    if (new Set(identities).size > 1) add(\"pending\", \"LIBRARY_INDEX_CONFLICT\", \"A library has incompatible index evidence.\", [lib]);\n  }\n  for (const libs of sequences.values()) {\n    if (unique(libs).length > 1) add(\"block\", \"SHARED_EFFECTIVE_INDEX\", \"Distinct members have the same effective index sequence or pair.\", libs);\n  }\n  for (const rows of i7groups.values()) {\n    const singles = unique(rows.filter(x => x.single).map(x=>x.lib));\n    const duals = unique(rows.filter(x => !x.single).map(x=>x.lib));\n    if (singles.length && duals.length && unique([...singles,...duals]).length > 1) {\n      add(\"block\", \"SINGLE_DUAL_I7_OVERLAP\", \"Single-i7 and dual-index libraries cannot be distinguished at their shared i7.\", [...singles,...duals]);\n    }\n  }\n  for (const libs of labels.values()) {\n    if (unique(libs).length > 1) add(\"block\", \"SHARED_DECODING_LABEL\", \"Distinct members resolve to the same platform demultiplexing label.\", libs);\n  }\n  findings.sort((a,b) => {\n    const left = JSON.stringify([a.code,a.library_euids,a.material_euids,a.message]);\n    const right = JSON.stringify([b.code,b.library_euids,b.material_euids,b.message]);\n    return left < right ? -1 : left > right ? 1 : 0;\n  });\n  return {physicalOnly, hasBlock: findings.some(f=>f.severity===\"block\"),\n    hasPending: findings.some(f=>f.severity===\"pending\"), findings,\n    affected_library_euids: unique(findings.flatMap(f=>f.library_euids))};\n};"
+      },
+      "position": {
+        "x": 460,
+        "y": 150
+      }
+    },
+    {
+      "id": "classification",
+      "type": "decisionTableNode",
+      "name": "Decide sequencing-pool eligibility",
+      "content": {
+        "inputs": [
+          {
+            "id": "physicalOnly",
+            "name": "Physical recording only",
+            "field": "physicalOnly"
+          },
+          {
+            "id": "hasBlock",
+            "name": "Proven conflict",
+            "field": "hasBlock"
+          },
+          {
+            "id": "hasPending",
+            "name": "Unresolved evidence",
+            "field": "hasPending"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "disposition",
+            "name": "Disposition",
+            "field": "disposition"
+          },
+          {
+            "id": "outcome",
+            "name": "Owning gate result",
+            "field": "outcome"
+          },
+          {
+            "id": "findings",
+            "name": "Every finding",
+            "field": "findings"
+          },
+          {
+            "id": "affected",
+            "name": "Affected libraries",
+            "field": "affected_library_euids"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "physical",
+            "physicalOnly": "true",
+            "hasBlock": "",
+            "hasPending": "",
+            "disposition": "\"not_applicable\"",
+            "outcome": "\"PENDING\"",
+            "findings": "findings",
+            "affected": "affected_library_euids"
+          },
+          {
+            "_id": "collision",
+            "physicalOnly": "false",
+            "hasBlock": "true",
+            "hasPending": "",
+            "disposition": "\"blocked\"",
+            "outcome": "\"FAIL\"",
+            "findings": "findings",
+            "affected": "affected_library_euids"
+          },
+          {
+            "_id": "missing",
+            "physicalOnly": "false",
+            "hasBlock": "false",
+            "hasPending": "true",
+            "disposition": "\"evidence_pending\"",
+            "outcome": "\"PENDING\"",
+            "findings": "findings",
+            "affected": "affected_library_euids"
+          },
+          {
+            "_id": "eligible",
+            "physicalOnly": "false",
+            "hasBlock": "false",
+            "hasPending": "false",
+            "disposition": "\"eligible\"",
+            "outcome": "\"PASS\"",
+            "findings": "findings",
+            "affected": "affected_library_euids"
+          }
+        ],
+        "hitPolicy": "first",
+        "passThrough": false,
+        "executionMode": "single"
+      },
+      "position": {
+        "x": 800,
+        "y": 150
+      }
+    },
+    {
+      "id": "result",
+      "type": "outputNode",
+      "name": "Decision and all affected libraries",
+      "content": {
+        "schema": "{\"type\":\"object\",\"required\":[\"disposition\",\"outcome\",\"findings\",\"affected_library_euids\"]}"
+      },
+      "position": {
+        "x": 1140,
+        "y": 150
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-0",
+      "sourceId": "request",
+      "targetId": "compare",
+      "type": "edge"
+    },
+    {
+      "id": "edge-1",
+      "sourceId": "compare",
+      "targetId": "classification",
+      "type": "edge"
+    },
+    {
+      "id": "edge-2",
+      "sourceId": "classification",
+      "targetId": "result",
+      "type": "edge"
+    }
+  ]
+}

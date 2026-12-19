@@ -1,452 +1,292 @@
 # Bloom APIs
 
-This document describes the current HTTP surface that the Bloom app mounts today. It is grounded in `bloom_lims/api/v1/__init__.py`, the router modules under `bloom_lims/api/v1/`, and `bloom_lims/tapdb_dag.py`. Existing test files are reference material and are not a release execution requirement.
+The FastAPI schema is `/openapi.json`; `/docs` provides its interactive view.
+The embedded native APIs publish their own schemas under the `/tapdb` mount.
+URL family `/api/v1` and payload contracts such as `bloom.labware/v2` are
+independently versioned.
 
-## API Design Rules
+## Authentication, tenancy and attribution
 
-Current API behavior has a few consistent patterns:
+Business APIs accept a verified browser session, a verified Cognito bearer
+identity with explicit `custom:tenant_id`, or a native Bloom API credential.
+All require an existing native principal and current group membership. There is
+no default tenant, role inferred from an email domain, prefix-derived scope or
+automatic grant on login. See [Native authentication](native-auth.md).
 
-- Bloom application APIs use `/api/v1`; native TapDB DAG v2 uses `/api/dag/v2` and its published manifest.
-- Payloads are EUID-centered. Many tests explicitly assert that internal UUID fields are not exposed in response payloads.
-- Read/write authorization is RBAC-based, with three main roles: `READ_ONLY`, `READ_WRITE`, and `ADMIN`.
-- External integration routes add group gates on top of token auth, especially `API_ACCESS`, `ENABLE_ATLAS_API`, and `ENABLE_URSA_API`.
-- Idempotency is used where duplicate external calls would be dangerous, especially external specimen creation and Atlas status-event push.
-- Legacy search v1 routes are removed. Use `/api/v1/search/v2/*`.
+Business reads and writes constrain tenant, domain and deployment issuance owner.
+The configured runtime principal's finite tenant allowance remains a separate
+native limit. The service producer is `bloom`; the fresh deployment issuer is
+`bloom-vlfg-7`. A canonical global reference may be exposed only through an
+active authorized source assertion. Other global business records are rejected.
 
-## Auth Model
+`bloom:read`, `bloom:write` and `bloom:admin` authorize their corresponding
+operations. Credential scopes cap their owner's privileges. Native audit
+attribution identifies the verified human or delegated credential; request data
+cannot name a different authoritative actor.
 
-Bloom uses two main auth modes for HTTP APIs:
+## Labware reads
 
-### General API Auth
+See [Ordered workflows and shared stock evidence](workflow-evidence.md)
+for signed method revisions, Plan adoption, observed chronology, operator
+assessments and per-Test stock use receipts.
 
-Most `/api/v1` routes depend on `require_api_auth`, which resolves:
+All paths in this table are relative to `/api/v1` and require read permission.
 
-- the current user identity
-- `role` and `roles`
-- `groups`
-- `permissions`
-- `auth_source`
+| Method and path | Result |
+| --- | --- |
+| `GET /labware/catalog` | Persisted active contract-bearing templates and their exact native identities. |
+| `GET /labware/objects/{euid}` | Exact native template, instance or lineage record, revision and properties; lineage responses include actual parent/child EUIDs. |
+| `GET /labware/templates?template_code=...` | Exact category/type/subtype/version template. |
+| `GET /labware/instances?template_code=...` | Active instances of that exact template. |
+| `GET /labware/positions/{parent_euid}?row=B&column=01` | Permanent plate well or rack slot. Omit both coordinates for an unassigned rack. |
+| `GET /labware/occupants/{euid}` | Current occupants with supporting edge EUID and revision. Query parameters return HTTP 422. Labware DAG presents recorded relationship history. |
+| `GET /labware/graph?start_euid=...` | Owner-issued `bloom.labware/v2` projection. |
+| `GET /labware/operations/{operation_key}` | Existing native operation receipt; a read never re-executes the operation. |
+| `GET /labware/tubes/{euid}/identity` | Tube, physical identifiers, canonical references and current material occupants. |
+| `GET /labware/worksets/{euid}` | Organizational workset and native membership. |
+| `GET /labware/material-placements/{euid}` | Actual holder/material relationship and both persisted endpoints. |
+| `GET /labware/materials/{euid}/provenance` | Native material ancestry. |
+| `GET /labware/reference-sources` | Scoped sources for explicit service, target EUID, target tenant UUID and object kind; cursor pagination. |
+| `POST /labware/owner-snapshot` | Read-only snapshot of explicitly selected native objects and lineage selectors. |
+| `GET /labware/pools/{pool_euid}/manifest?format=json` | Traceable manifest; `csv` and `tsv` exports are also supported. |
 
-`GET /api/v1/auth/me` is the easiest way to inspect the resolved context:
+No read creates a well/slot or assigns an inferred address. The position object
+and its occupants are separate results. A multi-occupant slot always returns a
+collection; empty, absent and ambiguous states are not collapsed into one value.
+The library's single-occupant convenience applies only to declared capacity-one
+holders.
 
-```json
-{
-  "email": "user@example.com",
-  "user_id": "user-123",
-  "role": "READ_WRITE",
-  "roles": ["READ_WRITE"],
-  "groups": ["API_ACCESS"],
-  "permissions": ["bloom:read", "bloom:write", "token:self_manage"],
-  "auth_source": "token"
-}
-```
+The graph's direct API accepts depth 0–12 and `max_nodes` 1–10,000, default 2,000.
+The browser and saved labware query contract use at most 2,000. Responses report
+requested bounds and truncation. Native DAG v2 below has its own declared bounds.
 
-### External Integration Auth
+## Lab operations
 
-External integration routes use bearer-token auth and then enforce additional gates:
+The write family is `/api/v1/lab-actions/labware`. Every request supplies
+`operation_key`, a human-readable `operation`, and optionally `workset_euid`.
+The native identity claim, operation receipt, produced objects and edges commit
+together. An exact repeated command returns the recorded result; reuse of its
+key for another command conflicts. The key is not a Meridian EUID.
 
-- `require_external_token_auth`: token auth only, no browser session fallback
-- `require_external_atlas_api_enabled`: token auth plus `ENABLE_ATLAS_API`
-- `require_external_ursa_api_enabled`: token auth plus `ENABLE_URSA_API`
+| POST suffix | Behavior |
+| --- | --- |
+| `/objects` | Create typed labware, equipment or workset from exact catalog coordinates; parent creation supplies permanent fixed children. |
+| `/materials` | Fill an empty holder with a newly identified material portion. |
+| `/collection-tubes` | Create an empty or filled collection tube, its physical identifiers and explicit owner assertions. |
+| `/transfers` | Transfer, extract, prepare or pool into a new portion with both material and holder provenance. |
+| `/placements` | Atomically close the previous tube placement and create the new permanent-slot association. |
+| `/index-associations` | Link library well to reagent well and library portion to reagent portion. |
+| `/qc-results` | Attach an assay's pass/fail result and actual measurements to both well and material. |
+| `/runs` | Register an actual typed run with pool, flowcell and sequencing instrument. |
+| `/observed-runs` | Register actual dataset observations from ILMN, ONT or ULTIMA without inventing unobserved physical ancestry. |
+| `/properties` | Correct properties, name or status with expected revision and correction reason. |
+| `/workset-members` | Add native organizational membership. |
+| `/external-references` | Attach a typed canonical external identity through an attributed assertion edge. |
 
-For Atlas-facing automation, a valid bearer token is necessary but not sufficient. The token owner also needs the right service groups.
+Transfers require an unambiguous passing QC decision when the source portion
+specifies a transfer QC assay. Rack changes require the expected current
+placement EUID or explicit null. Property changes cannot override immutable
+geometry, capacity, platform or the model contract. Biological inputs may be
+multiple; direct material ownership remains one holder per portion.
 
-## Route Groups
+Observed-run registration requires the actual source system, storage URI,
+dataset revision and fingerprint. Known instruments/flowcells are explicit
+native EUIDs or named source observations. Missing observations are null/empty,
+not placeholders. Cross-service references carry actual owner and tenant scope.
+See [Labware model and API](labware-api.md) and [Lab actions](lab_actions.md).
 
-| Route group | Prefix | Auth shape | Stability |
-| --- | --- | --- | --- |
-| Auth | `/api/v1/auth` | general API auth | stable |
-| Objects | `/api/v1/objects` | read or write depending on verb | stable |
-| Containers | `/api/v1/containers` | read or write depending on verb | stable |
-| Content | `/api/v1/content` | read or write depending on verb | stable |
-| Templates | `/api/v1/templates` | general API auth | stable |
-| Subjects | `/api/v1/subjects` | general API auth | stable |
-| Lineages | `/api/v1/lineages` | general API auth | stable |
-| Object creation | `/api/v1/object-creation` | general API auth | stable |
-| Search v2 | `/api/v1/search/v2` | general API auth | stable |
-| Stats | `/api/v1/stats` | general API auth | stable |
-| Tracking | `/api/v1/tracking` | general API auth | stable, FedEx-centric |
-| User tokens | `/api/v1/user-tokens` | general API auth | stable |
-| Admin auth | `/api/v1/admin/groups`, `/api/v1/admin/user-tokens` | admin-oriented API auth | operator-facing |
-| Execution queue | `/api/v1/execution` | read/write/admin by action | operator-facing |
-| Batch jobs | `/api/v1/batch` | general API auth | operator-facing |
-| Async tasks | `/api/v1/tasks` | general API auth | operator-facing |
-| Bloom graph helpers | `/api/v1/graph` | general API auth | Bloom-specific, not the native TapDB DAG contract |
-| Native TapDB DAG v2 | `/api/dag/v2` | Bloom API auth | advertised `tapdb.dag_v2` / `dag:v2`; manifest at `/api/dag/manifest` |
-| Lab actions | `/api/v1/lab-actions` | read/write by operation | wet-lab operator actions |
-| External specimens | `/api/v1/external/specimens` | external token auth plus Atlas enablement | integration-specific |
-| Atlas bridge | `/api/v1/external/atlas` | external token auth plus Atlas enablement | integration-specific |
-| Beta lab | `/api/v1/external/atlas/beta` | external token auth plus Atlas enablement | beta/integration-specific |
+For the bench contract, see [queue selection and claiming](labware-api.md#choose-a-queue-for-a-bench-item),
+[batch evidence](labware-api.md#match-a-batch-to-its-owner-evidence) and
+[shared physical allocations](pooling-claims.md). Queue assignment, portion
+reservation, roster membership and completed work have separate receipts.
 
-Not mounted today:
+## Owner projection and manifests
 
-- `/api/v1/workflows/*`
-- `/api/v1/worksets/*`
+`bloom.labware/v2` supplies persisted object/edge identities, permanent geometry,
+active and historical placements, edge timestamps, operation grouping, layout
+coordinates, native history boundary and explicit missing-history explanations.
+Its provenance arrows are child → parent; stages progress older → newer.
+Node descriptive fields represent the current native revision. Placement
+transitions come from edge creation and native revisions, not node modification
+dates. Unattributed changes do not become fabricated operation groups.
 
-The code still contains workflow/workset modules, but the current router does not include them.
+Bloom and Kahlo consume the same owner projection. Kahlo's labware proxy and
+saved executor require a verified tenant UUID equal to the returned Bloom tenant;
+a differently scoped configured credential fails explicitly. Kahlo does not
+write Bloom business records. Its own federated queries/views are Kahlo-owned.
 
-## Core Object APIs
+`bloom.pool-manifest/v2` follows contributing libraries, specimen roots and their
+holders, index/barcode reagents, pool/flowcell/run/instrument edges and canonical
+owner assertions. It includes supporting edge EUIDs. `issues` identifies absent
+or ambiguous relationships and `complete` becomes false. JSON and delimited
+exports are traceability artifacts, not instrument-ready submission files or
+proof of sequencing execution.
 
-### Object Creation
+## Native saved queries and independent views
 
-`/api/v1/object-creation` is the template-aware creation helper surface. It exposes:
+Share `/dindex2?layout=labware&view_euid=<saved-view-euid>` with an authorized
+tenant reader to open a saved DAG. The page runs the view's bound query and
+applies its presentation automatically. It brings the DAG pane into view and
+keeps loading or failure messages visible there; no manual Load view click is
+required. Background list loading does not replace the graph's load status.
+Sign-in redirects encode the entire return path, including the saved-view query
+parameters, so the same link resumes after authentication or session expiry.
 
-- `/categories`
-- `/types`
-- `/subtypes`
-- `/template`
-- `/create`
+The mount at `/tapdb` exposes these native route families:
 
-Example:
+| Route | Native operation |
+| --- | --- |
+| `GET /tapdb/api/saved-query-executors` | Current query/view schemas and registered executor specifications. |
+| `GET, POST /tapdb/api/saved-queries` | List/create native query definitions. |
+| `GET, PUT, DELETE /tapdb/api/saved-queries/{euid}` | Read, guarded edit or native soft retirement. |
+| `GET, POST /tapdb/api/dag-views` | List/create independent view definitions. |
+| `GET, PUT, DELETE /tapdb/api/dag-views/{euid}` | Read, guarded edit or native soft retirement. |
+| `POST .../{euid}/variants` | Create an independently owned variant of a query or view. |
+| `GET .../{euid}/revisions/{revision}` | Native recorded revision. |
+| `PUT /tapdb/api/dag-views/{euid}/query` | Revision-guarded lineage binding to the selected query. |
+| `POST /tapdb/api/saved-queries/{euid}/run` | Execute a registered read-only query at the expected revision. |
+| `POST /tapdb/api/dag-views/{euid}/run` | Execute the bound query with explicit view and query revisions. |
 
-```bash
-curl -k https://localhost:8912/api/v1/object-creation/create \
-  -H "Authorization: Bearer <blm-token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "category": "container",
-    "type": "tube",
-    "subtype": "tube-generic-10ml",
-    "version": "1.0",
-    "name": "atlas-contract-tube"
-  }'
-```
+Definitions use native generic objects and lineage, not a separate table or
+JSON relationship store. `tapdb.saved-query-definition/v1` selects a registered
+executor, never arbitrary SQL. Bloom registers `bloom.labware/v2` with explicit
+root/depth/maximum nodes and empty execution parameters.
 
-This pattern is important for integrations because it lets callers create valid material objects without needing to know Bloom's internal template storage details.
+`tapdb.dag-view-definition/v2` independently saves layout, content mode, lane
+order/visibility, group/node display offsets, hidden objects/edges/relationship
+types, viewport, labels and replay preferences. Selectors refer to actual native
+identities; they do not assert containment or replace physical geometry. Query
+bindings and variants are authoritative lineage. Old view v1 revisions remain
+readable, but execution requires an explicit complete v2 definition.
 
-### Objects, Containers, And Content
+Tenant members can read/run shared definitions. Creators and administrators can
+edit them; members can create their own variants. Native administration remains
+admin-only outside the saved-definition API families. Delegated `internal_ro`
+credentials may GET and execute the specific saved-query/view POST `/run` routes;
+they cannot create or edit definitions. Execution uses a native read-only,
+repeatable-read transaction. Credentials are never stored in query/view JSON.
 
-These route families cover the concrete material graph:
+## Identity and preferences
 
-- `/api/v1/objects`
-- `/api/v1/containers`
-- `/api/v1/content`
+The following are native tenant-authorized application APIs:
 
-Representative examples:
+| Path family | Methods and scope |
+| --- | --- |
+| `/api/v1/auth/me` | GET current verified principal, tenant, roles, permissions and credential context. |
+| `/api/v1/me/preferences` | GET/PUT authenticated preferences through the explicitly configured Dayhoff broker. |
+| `/api/v1/user-tokens` | GET/POST current principal's permitted native credentials; DELETE `/{token_id}` requires revision/reason; GET `/{token_id}/usage` reports native mutation audit. |
+| `/api/v1/admin/appointments/{action}` | POST [designation, first-owner acceptance or later appointment](native-auth.md#establish-the-first-owner) with a one-use signed human approval. |
+| `/api/v1/admin/identities` | POST administrator-attributed identity provisioning. |
+| `/api/v1/admin/graph-readers/kahlo` | GET the [registered tenant reader](native-auth.md#kahlo-tenant-graph-reader) as a native administrator. |
+| `/api/v1/admin/groups` | GET groups; GET/POST `/{group_code}/members`; DELETE member with expected revision. |
+| `/api/v1/admin/user-tokens` | Administrator GET/POST, revision-guarded revocation and native mutation-audit usage. |
 
-```bash
-curl -k https://localhost:8912/api/v1/containers/ \
-  -H "Authorization: Bearer <blm-token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "template_euid": "BGT-123",
-    "name": "coverage-container",
-    "container_type": "tube"
-  }'
-```
+Token issuance returns the secret once; persistent state retains its hash and
+native owner relationship. Read calls do not manufacture per-request usage
+objects. A credential cannot regain privileges excluded by its scope cap.
 
-```bash
-curl -k https://localhost:8912/api/v1/content/samples \
-  -H "Authorization: Bearer <blm-token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "template_euid": "BGT-456",
-    "name": "gdna-sample"
-  }'
-```
+## Printing
 
-Container-content placement is handled through:
+Read `GET /api/v1/printing/status` for the configured provider and its
+`dispatch_enabled` flag. The form at **Lab actions → Submit a label request**
+uses this response. Both modes require write access and a valid, authorized
+Bloom `euid` for `POST /api/v1/printing/jobs`. The request can include `copies`,
+`request_id` and `label_fields` with `alt_a` through `alt_f`.
 
-- `POST /api/v1/containers/{container_euid}/contents`
-- `DELETE /api/v1/containers/{container_euid}/contents/{content_euid}`
-- `GET /api/v1/containers/{euid}/layout`
+- **Accept-only** returns `dispatched: false` and `queued: false`. No discovery
+  or remote submission takes place.
+- **Zebra Day** requires `lab`, `printer_euid` and `label_zpl_style`. Use the
+  published `/api/v1/printing/labs`, `/api/v1/printing/printers?lab=...` and
+  `/api/v1/printing/label-profiles` endpoints. Bloom returns the provider response.
+  A provider failure remains an error. It never switches to accept-only.
 
-## Search
+## Native DAG and operational surfaces
 
-Bloom's current search surface is unified search v2 under `/api/v1/search/v2`.
+`GET /obs_services` advertises `GET /obs_documentation` to Kahlo. Both
+require the same authenticated operator or service token. The
+`dayhoff.documentation.v1` response contains only the release's selected
+guides and glossary. It conveys no access to laboratory records.
 
-### Query
+The records engine reads `target.execution` once per process. Set one
+process, four workers and a total pool of four with zero overflow. The
+embedded graph uses a separate `admin.db_pool_size` of four and
+`admin.db_max_overflow` of zero. Restart Bloom after changing a binding.
+Actor attribution is attached to each transaction.
 
-```bash
-curl -k https://localhost:8912/api/v1/search/v2/query \
-  -H "Authorization: Bearer <blm-token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "query": "sample",
-    "record_types": ["instance", "template"],
-    "page": 1,
-    "page_size": 25
-  }'
-```
-
-Current behavior from code and tests:
-
-- returns `items`, `facets`, `page`, `page_size`, `total`, and `total_pages`
-- supports mixed record types such as `instance`, `template`, `lineage`, and `audit`
-- drives the modern GUI search page
-
-### Export
-
-`POST /api/v1/search/v2/export` supports:
-
-- `format: "json"` or `format: "tsv"`
-- `include_metadata`
-- `max_export_rows`
-
-Legacy `/api/v1/search` and `/api/v1/search/export` routes are removed.
-
-## Graph And Lineage
-
-### Native TapDB DAG v2
-
-The pinned TapDB web integration mounts:
+Native federation uses the advertised `dag:v2` contract:
 
 - `GET /api/dag/manifest`
 - `GET /api/dag/v2/object/{euid}`
 - `GET /api/dag/v2/data`
 - `GET /api/dag/v2/search`
-
-Bloom's public integration delegates authentication through `require_api_auth`, returning the identity mapping expected by TapDB. Application limits are maximum depth 12, maximum nodes 2,000 and maximum search page size 100. The native manifest describes the actual endpoint contract. `/obs_services` advertises `tapdb.dag_v2` and exact `tapdb_dag_contract_version=dag:v2`; Kahlo requires both, without v1 fallback.
-
-A consumer token needs a persisted owner visible in the intended Bloom namespace, an explicit Bloom role and an allowed scope. For read-only consumption use an explicitly READ_ONLY owner plus `internal_ro`; limiting an ADMIN-only token to `internal_ro` does not synthesize a READ_ONLY role. Preserve original credentials and identities when adding a separate service reader. See [TapDB 10 operations](tapdb_10_operations.md#native-graph-and-read-only-consumers).
-
-### Bloom-Specific Graph API
-
-The versioned graph router is intentionally small:
-
-- `GET /api/v1/graph/data`
-- `GET /api/v1/graph/object/{euid}`
-
-Lineage management lives separately under `/api/v1/lineages`.
-
-### GUI Graph Helper API
-
-The richer graph viewer used by the GUI is not under `/api/v1`. It currently lives at:
-
-- `GET /api/graph/data`
-- `GET /api/object/{euid}`
-- `GET /api/graph/external`
-- `GET /api/graph/external/object`
-- `POST /api/lineage`
-- `DELETE /api/object/{euid}`
-
-These helper APIs remain mounted for Bloom-specific behavior. New native graph consumers use `/api/dag/v2/*` and its manifest. Do not interpret `/api/v1/graph` as a native TapDB DAG v1 fallback.
-
-Example graph data response shape from tests:
-
-```json
-{
-  "elements": {
-    "nodes": [{"data": {"id": "N1", "category": "container", "color": "#8B00FF"}}],
-    "edges": [{"data": {"id": "E1", "source": "N1", "target": "N2"}}]
-  },
-  "meta": {
-    "start_euid": "<persisted-start-euid>",
-    "depth": 3
-  }
-}
-```
-
-## Execution Queue And Batch Surfaces
-
-Queue-centric operator behavior is exposed under `/api/v1/execution`.
-
-Representative reads:
-
-- `GET /api/v1/execution/queues`
-- `GET /api/v1/execution/queues/{queue_key}`
-- `GET /api/v1/execution/queues/{queue_key}/items`
-- `GET /api/v1/execution/workers`
-- `GET /api/v1/execution/leases`
-- `GET /api/v1/execution/dead-letter`
-
-Representative actions:
-
-- `POST /api/v1/execution/actions/register-worker`
-- `POST /api/v1/execution/actions/heartbeat-worker`
-- `POST /api/v1/execution/actions/claim`
-- `POST /api/v1/execution/actions/complete`
-- `POST /api/v1/execution/actions/fail`
-- `POST /api/v1/execution/actions/hold`
-- `POST /api/v1/execution/actions/requeue`
-
-Example worker registration:
-
-```bash
-curl -k https://localhost:8912/api/v1/execution/actions/register-worker \
-  -H "Authorization: Bearer <blm-token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "worker_key": "worker://pytest/demo-worker",
-    "display_name": "Pytest Execution Worker",
-    "worker_type": "SERVICE",
-    "status": "ONLINE",
-    "capabilities": ["wetlab.extraction"],
-    "max_concurrent_leases": 2,
-    "heartbeat_ttl_seconds": 120
-  }'
-```
-
-Write actions on this surface require write permission. Tests explicitly check that read-only users get `403`.
-
-`/api/v1/batch` and `/api/v1/tasks` are adjacent operator-facing surfaces for bulk operations and async task status, not the main public integration contract.
-
-## External Atlas And Specimen APIs
-
-These are the most important service-to-service endpoints in current Bloom.
-
-### External Specimens
-
-Current routes:
-
-- `POST /api/v1/external/specimens`
-- `GET /api/v1/external/specimens/by-reference`
-- `GET /api/v1/external/specimens/{specimen_euid}`
-- `PATCH /api/v1/external/specimens/{specimen_euid}`
-
-Example create:
-
-```bash
-curl -k https://localhost:8912/api/v1/external/specimens \
-  -H "Authorization: Bearer <blm-token>" \
-  -H "Idempotency-Key: atlas-specimen-001" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "specimen_template_code": "material/specimen/blood-whole/1.0",
-    "specimen_name": "specimen-demo",
-    "status": "active",
-    "container_template_code": "container/tube/tube-generic-10ml/1.0",
-    "properties": {"source": "atlas-contract-test"},
-    "atlas_refs": {
-      "order_euid": "ORD-123",
-      "patient_id": "PAT-123",
-      "kit_barcode": "KIT-123"
-    }
-  }'
-```
-
-Current behavior worth knowing:
-
-- reference lookups support `trf_euid`, `patient_id`, `shipment_euid`, `kit_barcode`, `atlas_tenant_id`, `atlas_trf_euid`, and `atlas_test_euid`
-- specimen create and update trigger best-effort outbound Bloom events to Atlas
-- container-context mismatches map to `400`
-- upstream dependency failures map to `424`
-
-### Atlas Status Event Push
-
-Current route:
-
-- `POST /api/v1/external/atlas/tests/{test_euid}/status-events`
-
-This is a synchronous Bloom-to-Atlas bridge that wraps `AtlasService.push_test_status_event(...)`.
-
-Example:
-
-```bash
-curl -k https://localhost:8912/api/v1/external/atlas/tests/TST-100/status-events \
-  -H "Authorization: Bearer <blm-token>" \
-  -H "Idempotency-Key: idem-123" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "event_id": "bloom-status-evt-0001",
-    "status": "IN_PROGRESS",
-    "occurred_at": "2026-03-03T01:00:00Z",
-    "reason": "Lab processing started",
-    "container_euid": "BCN-RT",
-    "specimen_euid": "BCT-B4",
-    "metadata": {"source": "bloom", "workflow": "wgs"}
-  }'
-```
-
-Current error mapping:
-
-- malformed payload or missing event fields -> `400`
-- missing Atlas tenant or upstream Atlas dependency problems -> `424`
-- insufficient role -> `403`
-- missing token auth -> `401`
-
-### Beta Lab Surface
-
-`/api/v1/external/atlas/beta` contains a richer queue-centric integration surface for beta lab flows. Current route families include:
-
-- materials
-- tubes
-- queue item claim/release paths
-- extractions
-- post-extract QC
-- library prep
-- pools
-- runs and run resolution
-
-Sequencing runs are template-backed TapDB data instances. `POST /runs` creates
-`data/sequencing_run/{illumina,ont,ultima,completegenomics,pacbio}/1.0` records, assigns a Bloom EUID
-from the selected template, links the run to its sequencing pool and library
-assignments, and can capture operator start time, sequencing end time, and an
-instrument EUID.
-
-This is a real mounted surface with substantial tests, but its route naming and placement clearly mark it as beta/integration-specific rather than the most conservative public contract.
-
-### Lab Actions Surface
-
-`/api/v1/lab-actions` is the current Bloom-owned temporary wet-lab action surface. It uses TapDB generic instances and lineage records and does not drive queue execution.
-
-The detailed operator/API runbook is [`lab_actions.md`](lab_actions.md). It is the source to update when production rollout steps, template requirements, or action-flow semantics change.
-
-Current routes:
-
-- `POST /api/v1/lab-actions/extraction-plates`: create or fill extraction plates from incoming filled tube EUIDs, create gDNA contents, and link tube/content/well/material provenance.
-- `POST /api/v1/lab-actions/extraction-qc-plates`: create or fill extraction QC plates from extraction wells and attach QC data records.
-- `POST /api/v1/lab-actions/seq-library-plates`: create sequencing-library plates from filled extraction wells or directed mappings.
-- `POST /api/v1/lab-actions/seq-library-pools`: create or fill sequencing-library pool tubes from tube, well, content, or existing pool inputs.
-- `POST /api/v1/lab-actions/seq-runs`: create sequencing run sets with pool, instrument/operator/reagent metadata, flowcell barcode, platform, and status.
-- `POST /api/v1/lab-actions/sets`: create generic lab/run sets for batches, reagents, instruments, operators, or external members.
-- `GET /api/v1/lab-actions/sets/{set_euid}`: read the stored set metadata and members.
-- `POST /api/v1/lab-actions/sets/{set_euid}/members`: append internal Bloom EUID members or external member identifiers.
-- `POST /api/v1/lab-actions/plate-well-data`: attach structured data records to plate wells or well contents.
-- `POST /api/v1/lab-actions/spreadsheet-import`: dry-run or execute `.csv`/`.xlsx` uploads for explicit lab-action sheet shapes.
-- `GET /api/v1/lab-actions/seq-runs/{set_euid}/samplesheet`: download ILMN sample sheets. Non-ILMN platforms fail explicitly until file formats are specified.
-- `GET /api/v1/lab-actions/plates/{plate_euid}/mapping.csv`: export one-degree parent/child plate mapping CSV.
-- `POST /api/v1/lab-actions/print-euids`: dispatch EUID barcode print requests through Zebra Day.
-
-The generic set template for these flows is `set/run-set/generic/1.01`.
-
-## Tokens And Admin APIs
-
-### User Token Self-Service
-
-Current routes:
-
-- `GET /api/v1/user-tokens`
-- `POST /api/v1/user-tokens`
-- `DELETE /api/v1/user-tokens/{token_id}`
-- `GET /api/v1/user-tokens/{token_id}/usage`
-
-Tokens currently default to about 48 hours of lifetime when no explicit expiry is supplied.
-
-### Admin Group And Token Management
-
-Current routes:
-
-- `GET /api/v1/admin/groups`
-- `GET /api/v1/admin/groups/{group_code}/members`
-- `POST /api/v1/admin/groups/{group_code}/members`
-- `DELETE /api/v1/admin/groups/{group_code}/members/{member_user_id}`
-- `GET /api/v1/admin/user-tokens`
-- `POST /api/v1/admin/user-tokens/issue`
-- `DELETE /api/v1/admin/user-tokens/{token_id}`
-- `GET /api/v1/admin/user-tokens/{token_id}/usage`
-
-These are operator-facing administrative APIs, not the main public integration entrypoint.
-
-## Tracking And Other Supporting APIs
-
-The remaining route groups round out the current service:
-
-- `/api/v1/stats/dashboard`: dashboard rollup data
-- `/api/v1/tracking/carriers`, `/api/v1/tracking/track/*`: carrier lookup surface
-- `/api/v1/templates/by-category/{category}`: template browsing
-- `/api/v1/subjects/{euid}/specimens`: subject-to-specimen lookup
-
-Carrier tracking is currently pragmatic rather than deep. FedEx has the most concrete implementation; other carriers are placeholders or return "not yet implemented."
-
-## Messaging And Integration Boundaries
-
-Bloom's current messaging/integration story is narrow and explicit:
-
-- synchronous HTTP APIs for service-to-service interaction
-- outbound Atlas event emission through `bloom_lims.integrations.atlas.events`
-- synchronous Atlas status-event push through the Atlas bridge API
-- synchronous Dewey artifact registration through a client wrapper
-- synchronous Zebra Day printer and print-job interactions
-
-What Bloom does **not** have today is a generalized asynchronous event backbone that external consumers subscribe to directly. If you need state, call Bloom. If you need Bloom to notify Atlas, that happens through the specific Atlas event bridge paths described above.
+- `GET /api/dag/combined/v1/capabilities`
+- `POST /api/dag/combined/v1/search` for read-only searches
+
+The application requires a successful native mount and advertisement at startup.
+The native API is bounded to depth 12, 2,000 nodes and search pages of 100.
+A native `blm_` credential with `NATIVE_DAG_READER` permits federation within
+the configured service scope. To narrow that credential to its verified
+tenant, send `X-DAYLILY-Tenant-ID` with the exact UUID on each of the first four
+GETs. See [explicit tenant reads](native-auth.md#explicit-tenant-reads).
+The data endpoint takes `start_euid`, `depth` and `max_nodes`. Search accepts
+native filters, `limit` and `cursor`. For an exact external object use
+`record_type=instance`, `external_service_id`, `external_object_euid` and
+`external_euid_spec_version`. The returned source and its matched assertion
+belong to the authenticated tenant. The dedicated `KAHLO_DAG_READER` credential
+allows only the first four GETs in the enrolled tenant. The
+[enrollment and recovery procedure](native-auth.md#kahlo-tenant-graph-reader)
+covers the operator APIs and CLI. Neither service grant conveys a browser session.
+
+Browser tenant readers use `/api/v1/labware/graph` with its explicit tenant,
+domain and issuer authorization. They cannot use the canonical native surface
+to read across the runtime tenant allowance. The old `bloom_dag_` hash credential
+and its configuration are removed. Missing or failed contracts do not authorize
+a legacy graph route, credential fallback or cross-tenant alias. Native principal,
+receipt and history permissions remain in effect.
+
+Health surfaces include `/health`, `/health/live`, `/health/ready`,
+`/health/metrics`, `/healthz` and `/readyz`. Authenticated observability includes
+`/obs_services`, `/api_health`, `/endpoint_health`, `/db_health`, `/my_health`,
+`/auth_health` and `/api/anomalies`. Operational health is not a workflow,
+preservation or user-acceptance receipt.
+
+### Anomaly inventory
+
+Authenticated `GET /api/anomalies` and `GET /api/anomalies/{anomaly_id}` use
+the same v3 service identity and deployment environment as `GET /obs_services`.
+Each native read is scoped to the caller’s tenant, domain and deployment issuer.
+The observation and projection timestamps describe the completed inventory or
+detail read, including an empty list. Each item retains its issued ID, original
+`recorded_environment`, `first_seen_at` and `last_seen_at`. A historical runtime
+mode remains visible in `recorded_environment` without rewriting the source record.
+
+`count` is the returned page size. A nonzero offset or additional results make
+`partial` true. Only a page with `has_more=false` and `partial=false` represents
+the full inventory. The service never treats an event’s age as the age of the
+inventory.
+
+## Errors, retirement and removed routes
+
+Published request validation reports 422. Business operation errors use 400 for
+invalid operations, 401/403 for authentication/authorization, 404 for absent
+records and 409 for native revision conflicts. Do not automatically rerun a
+write after an ambiguous transport outcome. A known operation key can recover
+its recorded receipt through the explicit read API when reconciliation is
+needed; successful owning responses require no duplicate confirmation read.
+
+The active v1 router no longer mounts legacy objects/containers/content/equipment,
+subjects, generic lineage mutation, object-creation, execution/batch/async,
+search-v2, tracking, external-specimen, Atlas/beta-lab bridge or old graph API
+families. The old `/api/v1/lab-actions/*` batch wizard routes, spreadsheet import,
+run-set sample sheets, plate mapping CSV and `/print-euids` are replaced by the
+explicit contracts above, not kept as aliases. GUI helper APIs such as
+`/api/graph/*`, `/api/object/{euid}` and `/api/lineage` are also retired. See the
+exact [retired UI route table](gui.md#retired-ui-and-helper-routes).
+
+Native soft retirement preserves identities, lineage and history. New catalog
+versions do not mutate old template meanings or migrate previous deployments.
+
+
+The observability contract suite reads the shared health schemas from
+`DAYHOFF_OBSERVABILITY_SCHEMA_DIR`. Set this to the absolute directory
+containing the selected Dayhoff release’s observability contracts.

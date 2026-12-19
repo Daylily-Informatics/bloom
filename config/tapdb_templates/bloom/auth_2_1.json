@@ -1,0 +1,39 @@
+{
+  "$comment": "Fresh Bloom authorization infrastructure. Native system-user actors remain TapDB core; group and credential ownership are native lineage. This is separate from the 31 business definitions.",
+  "templates": [
+    {
+      "name": "Bloom tenant access group",
+      "category": "actor",
+      "type": "group",
+      "subtype": "bloom-access",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "actor_template",
+      "instance_polymorphic_identity": "actor_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "properties": {
+          "is_active": true
+        },
+        "instantiation_layouts": []
+      }
+    },
+    {
+      "name": "Bloom scoped API credential",
+      "category": "actor",
+      "type": "api-credential",
+      "subtype": "bloom",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "actor_template",
+      "instance_polymorphic_identity": "actor_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "properties": {
+          "status": "ACTIVE"
+        },
+        "instantiation_layouts": []
+      }
+    }
+  ]
+}

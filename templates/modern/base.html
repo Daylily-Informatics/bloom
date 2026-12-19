@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-lsmc-service="bloom" data-theme="dark">
+<html lang="en" data-daylily-service="bloom" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -19,15 +19,6 @@
 
     {% block extra_css %}{% endblock %}
 
-    <!-- Apply theme from localStorage immediately to prevent flash -->
-    <script>
-      (function() {
-        const theme = localStorage.getItem('bloom_theme') || 'dark';
-        if (theme === 'light') {
-          document.documentElement.classList.add('theme-light-loading');
-        }
-      })();
-    </script>
 </head>
 <body class="{% if environment_chrome.enabled %}environment-chrome-enabled{% endif %}">
     {% if environment_chrome.enabled %}
@@ -50,44 +41,20 @@
     <!-- Header -->
     <header class="header">
         {% set current_user = user or udat %}
-        {% set is_admin_user = current_user and (current_user.role | default('user') | lower == 'admin') %}
+        {% set is_admin_user = current_user and 'bloom:admin' in current_user.permissions %}
         <a href="/" class="header-logo">
             <i class="fas fa-spa"></i>
             BLOOM
         </a>
         
         <nav class="header-nav" aria-label="Main navigation">
-            <a href="/" class="{% if request.url.path == '/' %}active{% endif %}">
-                <i class="fas fa-home"></i> Dashboard
-            </a>
-            <a href="/equipment" class="{% if '/equipment' in request.url.path %}active{% endif %}">
-                <i class="fas fa-microscope"></i> Equipment
-            </a>
-            <a href="/reagents" class="{% if '/reagents' in request.url.path %}active{% endif %}">
-                <i class="fas fa-vial"></i> Reagents
-            </a>
-            <a href="/create_object" class="{% if '/create_object' in request.url.path %}active{% endif %}">
-                <i class="fas fa-plus-circle"></i> Create
-            </a>
-            <a href="/lab-actions" class="{% if '/lab-actions' in request.url.path %}active{% endif %}">
-                <i class="fas fa-route"></i> Lab Actions
-            </a>
-            <a href="/container-actions" class="{% if '/container-actions' in request.url.path %}active{% endif %}">
-                <i class="fas fa-exchange-alt"></i> Container Actions
-            </a>
-            <div class="nav-dropdown">
-                <a href="#" class="nav-dropdown-toggle {% if '/search' in request.url.path or '/bulk_create' in request.url.path %}active{% endif %}">
-                    <i class="fas fa-tools"></i> Tools <i class="fas fa-caret-down"></i>
-                </a>
-                <div class="nav-dropdown-menu">
-                    <a href="/search"><i class="fas fa-search"></i> Search</a>
-                    <a href="/bulk_create_containers"><i class="fas fa-upload"></i> Bulk Create Containers</a>
-                </div>
-            </div>
+            <a href="/" class="{% if request.url.path == '/' %}active{% endif %}"><i class="fas fa-home"></i> Dashboard</a>
+            <a href="/bench" class="{% if request.url.path == '/bench' %}active{% endif %}"><i class="fas fa-list-check"></i> Bench queues</a>
+            <a href="/lab-actions" class="{% if request.url.path == '/lab-actions' %}active{% endif %}"><i class="fas fa-route"></i> Lab actions</a>
+            <a href="/dindex2" class="{% if request.url.path == '/dindex2' %}active{% endif %}"><i class="fas fa-project-diagram"></i> Labware DAG</a>
+            <a href="/dindex2#labware-saved"><i class="fas fa-bookmark"></i> Saved queries &amp; views</a>
             {% if is_admin_user %}
-            <a href="/admin" class="{% if '/admin' in request.url.path %}active{% endif %}">
-                <i class="fas fa-cog"></i> Admin
-            </a>
+            <a href="/tapdb/"><i class="fas fa-cog"></i> Native administration</a>
             {% endif %}
         </nav>
         
@@ -97,7 +64,7 @@
         
         <div class="header-actions">
             {% if current_user and current_user.email %}
-            <a href="/user_home" class="text-sm text-muted">{{ current_user.email }}</a>
+            <span class="text-sm text-muted">{{ current_user.email }}</span>
             <a href="/auth/logout" class="btn btn-outline btn-sm">
                 <i class="fas fa-sign-out-alt"></i> Logout
             </a>
@@ -134,59 +101,29 @@
                 <a href="/help" class="footer-link">
                     <i class="fas fa-circle-question"></i> Help
                 </a>
+                <a href="/help#support" class="footer-link">
+                    <i class="fas fa-life-ring"></i> Report bug / Get support
+                </a>
+                {% if gui_meta.appearance_url and current_user %}
+                <a class="footer-link" href="{{ gui_meta.appearance_url }}">Text size</a>
+                {% endif %}
                 {% if gui_meta.support_email %}
                 <a href="mailto:{{ gui_meta.support_email }}" class="footer-link">
                     <i class="fas fa-envelope"></i> {{ gui_meta.support_email }}
                 </a>
                 {% endif %}
+                {% if gui_meta.github_repo_url %}
                 <a href="{{ gui_meta.github_repo_url }}" class="footer-link" target="_blank" rel="noopener">
                     <i class="fab fa-github"></i> GitHub
                 </a>
+                {% endif %}
             </div>
         </div>
     </footer>
     
-    <!-- Toast Container (will be created by JS if needed) -->
-    
-    <!-- Loading Overlay -->
-    <div class="loading-overlay" id="loading-overlay">
-        <div class="loading-content">
-            <div class="loading-spinner"></div>
-            <div class="loading-text">Loading...</div>
-        </div>
-    </div>
-    
-    <!-- BLOOM Modern JS -->
-    <script src="/static/modern/js/timezone.js"></script>
     <script src="/static/modern/js/bloom_modern.js"></script>
-    <script src="/static/modern/js/lsmc_ui.js"></script>
-
-    <!-- Global configuration -->
-    <script>
-        window.BloomConfig = {
-            apiBase: '/api/v1',
-            user: {{ udat | tojson | safe if udat else 'null' }},
-            version: '{{ version | default("dev") }}'
-        };
-        if (!window.BloomConfig.user) {
-            window.BloomConfig.user = {};
-        }
-        if (!window.BloomConfig.user.display_timezone) {
-            window.BloomConfig.user.display_timezone = 'UTC';
-        }
-
-        // Apply theme from localStorage
-        (function() {
-            const theme = localStorage.getItem('bloom_theme') || 'dark';
-            if (theme === 'light') {
-                document.body.classList.add('theme-light');
-            } else {
-                document.body.classList.remove('theme-light');
-            }
-            // Remove loading class from html element
-            document.documentElement.classList.remove('theme-light-loading');
-        })();
-    </script>
+    <script src="/static/modern/js/dayhoff_typography.js"></script>
+    <script src="/static/modern/js/daylily_ui.js"></script>
 
     {% block extra_js %}{% endblock %}
 </body>

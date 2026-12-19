@@ -2,18 +2,15 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import jsonschema
+import pytest
 from fastapi.testclient import TestClient
 
-os.environ["BLOOM_DEV_AUTH_BYPASS"] = "true"
-os.environ["BLOOM_OAUTH"] = "no"
-
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from bloom_lims import __version__
+from bloom_lims.app import create_app
 from bloom_lims.config import get_settings
 from bloom_lims.observability import (
     EndpointRollup,
@@ -21,17 +18,17 @@ from bloom_lims.observability import (
     _percentile,
     base_frame,
 )
-from main import app
+
+app = create_app()
+
+
+@pytest.fixture(autouse=True)
+def operator(sign_in):
+    sign_in(token=True)
 
 
 def _schema_root() -> Path:
-    return (
-        Path(__file__).resolve().parents[2]
-        / "_tmp"
-        / "dayhoff-contracts"
-        / "contracts"
-        / "observability"
-    )
+    return Path(os.environ["DAYHOFF_OBSERVABILITY_SCHEMA_DIR"])
 
 
 def _load_schema(name: str) -> dict:
@@ -78,6 +75,10 @@ def test_obs_services_uses_canonical_capability_vocabulary() -> None:
         "/readyz": {"auth": "none", "kind": "readiness"},
         "/health": {"auth": "operator_or_service_token", "kind": "summary"},
         "/obs_services": {"auth": "operator_or_service_token", "kind": "discovery"},
+        "/obs_documentation": {
+            "auth": "operator_or_service_token",
+            "kind": "documentation",
+        },
         "/api_health": {"auth": "operator_or_service_token", "kind": "api_rollup"},
         "/endpoint_health": {
             "auth": "operator_or_service_token",
@@ -137,13 +138,13 @@ def test_obs_services_does_not_expose_managed_zebra_service() -> None:
 
 def test_endpoint_health_uses_route_templates_not_raw_instances() -> None:
     with TestClient(app, raise_server_exceptions=False) as client:
-        client.get("/api/v1/objects/NONEXISTENT_EUID")
+        client.get("/api/anomalies/invalid-identifier")
         response = client.get("/endpoint_health?limit=200")
 
     assert response.status_code == 200
     route_templates = {item["route_template"] for item in response.json()["items"]}
-    assert "/api/v1/objects/{euid}" in route_templates
-    assert all("NONEXISTENT_EUID" not in item for item in route_templates)
+    assert "/api/anomalies/{anomaly_id}" in route_templates
+    assert all("invalid-identifier" not in item for item in route_templates)
 
 
 def test_base_frame_reports_scm_version() -> None:
@@ -156,15 +157,9 @@ def test_base_frame_reports_scm_version() -> None:
     assert payload["build"]["version"] == __version__
 
 
-def test_admin_observability_page_renders() -> None:
+def test_retired_admin_view_does_not_serve_a_second_dashboard() -> None:
     with TestClient(app, raise_server_exceptions=False) as client:
-        response = client.get("/admin/observability")
-
-    assert response.status_code == 200
-    assert "Observability" in response.text
-    assert "/endpoint_health" in response.text
-    assert "Schema drift" in response.text
-    assert "Configured deps" in response.text
+        assert client.get("/admin/observability").status_code == 404
 
 
 def test_auth_health_exposes_session_summary() -> None:
@@ -280,3 +275,18 @@ def test_observability_helpers_cover_empty_rollups_and_db_fallback(monkeypatch) 
 
     assert response.status_code == 200
     assert response.json()["database"]["observed_at"] is None
+
+
+def test_documentation_is_advertised_with_the_served_release() -> None:
+    with TestClient(app) as client:
+        routes = client.get("/obs_services").json()["endpoints"]
+        route = next(r for r in routes if r["kind"] == "documentation")
+        body = client.get(route["path"]).json()
+    assert (
+        route["contract_version"]
+        == body["contract_version"]
+        == "dayhoff.documentation.v1"
+    )
+    assert body["version"] == __version__
+    assert body["service"] == "bloom"
+    assert body["documents"] and body["glossary"]

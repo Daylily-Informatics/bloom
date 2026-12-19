@@ -17,12 +17,14 @@ import logging
 import platform
 from datetime import UTC, datetime
 from typing import Any, Dict, List, Optional
+from uuid import UUID, uuid4
 
 import psutil
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import text
+from starlette.concurrency import run_in_threadpool
 
 from bloom_lims.api.v1.dependencies import APIUser, require_api_auth
 from bloom_lims.config import get_settings
@@ -84,18 +86,28 @@ probe_router = APIRouter(tags=["Health"])
 
 
 async def check_database_health() -> ComponentHealth:
+    return await run_in_threadpool(_database_health)
+
+
+def _database_health() -> ComponentHealth:
     """Check database connectivity and health."""
     import time
 
     start = time.time()
 
     try:
-        from bloom_lims.tapdb_adapter import BLOOMdb3
+        from daylily_tapdb.security_context import Attribution
 
-        bdb = BLOOMdb3(echo_sql=False)
+        from bloom_lims.config import get_tapdb_db_config
+        from bloom_lims.native_runtime import database_session
 
-        # Execute a simple query
-        result = bdb.session.execute(text("SELECT 1")).fetchone()
+        request_id = str(uuid4())
+        actor = Attribution(
+            "service", "bloom", "bloom-readiness", "bloom", request_id, request_id
+        )
+        tenant_id = UUID(str(get_tapdb_db_config()["tenant_id"]))
+        with database_session(actor=actor, tenant_id=tenant_id) as session:
+            result = session.execute(text("SELECT 1")).fetchone()
         latency = (time.time() - start) * 1000
 
         if result:
@@ -273,7 +285,7 @@ async def health_check(
             "process": {
                 "status": "ok",
                 "uptime_seconds": round(uptime, 2),
-                "system": get_system_info(),
+                "system": await run_in_threadpool(get_system_info),
             },
             "database": db_payload,
             "auth": auth_payload,
@@ -379,7 +391,7 @@ async def readyz_probe(request: Request) -> JSONResponse:
 
 
 @health_router.get("/metrics")
-async def metrics() -> Dict[str, Any]:
+def metrics() -> Dict[str, Any]:
     """
     Basic metrics endpoint.
 

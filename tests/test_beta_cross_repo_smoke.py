@@ -24,7 +24,7 @@ os.environ.setdefault("XDG_CONFIG_HOME", str(SMOKE_STATE_ROOT / "config"))
 os.environ.setdefault("XDG_DATA_HOME", str(SMOKE_STATE_ROOT / "data"))
 os.environ.setdefault("XDG_STATE_HOME", str(SMOKE_STATE_ROOT / "state"))
 os.environ.setdefault("XDG_CACHE_HOME", str(SMOKE_STATE_ROOT / "cache"))
-os.environ.setdefault("ATLAS_DEPLOYMENT_CODE", "jemdev5")
+os.environ.setdefault("ATLAS_DEPLOYMENT_CODE", "beta")
 os.environ.setdefault("AWS_PROFILE", "beta-smoke-profile")
 os.environ.setdefault("AWS_REGION", "us-west-2")
 
@@ -37,9 +37,9 @@ def _resolve_repo_root(*candidates: Path) -> Path | None:
 
 
 ATLAS_ROOT = _resolve_repo_root(
-    WORKSPACE_ROOT / "lsmc-atlas",
-    WORKSPACE_ROOT.parent / "lsmc" / "lsmc-atlas",
-    WORKSPACE_ROOT.parent.parent / "lsmc-atlas",
+    WORKSPACE_ROOT / "daylily-atlas",
+    WORKSPACE_ROOT.parent / "daylily" / "daylily-atlas",
+    WORKSPACE_ROOT.parent.parent / "daylily-atlas",
 )
 URSA_ROOT = _resolve_repo_root(
     WORKSPACE_ROOT / "daylily-ursa",
@@ -66,7 +66,7 @@ tapdb_config_file = (
     / "config"
     / "tapdb"
     / "atlas"
-    / "lsmc-atlas-jemdev5"
+    / "daylily-atlas-beta"
     / "tapdb-config.yaml"
 )
 tapdb_config_file.parent.mkdir(parents=True, exist_ok=True)
@@ -74,8 +74,8 @@ tapdb_config_file.write_text(
     f"""meta:
   config_version: 4
   client_id: atlas
-  database_name: lsmc-atlas
-  owner_repo_name: lsmc-atlas
+  database_name: daylily-atlas
+  owner_repo_name: daylily-atlas
   domain_registry_path: {tapdb_registry_dir / "domain_code_registry.json"}
   prefix_ownership_registry_path: {tapdb_registry_dir / "prefix_ownership_registry.json"}
 target:
@@ -85,10 +85,10 @@ target:
   ui_port: '8911'
   user: postgres
   password: ''
-  database: lsmc_atlas_beta_smoke
+  database: daylily_atlas_beta_smoke
   schema_name: tapdb_atlas_beta_smoke
   domain_code: Z
-  support_email: support@lsmc.bio
+  support_email: support@services.example.invalid
   cognito_user_pool_id: ''
 safety:
   safety_tier: local
@@ -99,8 +99,8 @@ safety:
 atlas_config_file = (
     SMOKE_STATE_ROOT
     / "config"
-    / "lsmc-atlas-jemdev5"
-    / "lsmc-atlas-config-jemdev5.yaml"
+    / "daylily-atlas-beta"
+    / "daylily-atlas-config-beta.yaml"
 )
 atlas_config_file.parent.mkdir(parents=True, exist_ok=True)
 atlas_config_file.write_text(
@@ -110,24 +110,24 @@ atlas_config_file.write_text(
 database:
   backend: tapdb
   target: local
-  namespace: lsmc-atlas
+  namespace: daylily-atlas
   meridian_domain_code: Z
-  owner_repo_name: lsmc-atlas
+  owner_repo_name: daylily-atlas
   client_id: atlas
-  database_name: lsmc-atlas
+  database_name: daylily-atlas
   config_path: {tapdb_config_file}
   domain_registry_path: {tapdb_registry_dir / "domain_code_registry.json"}
   prefix_ownership_registry_path: {tapdb_registry_dir / "prefix_ownership_registry.json"}
 internal_api:
   key: atlas-beta-smoke-internal-api-key
 deployment:
-  name: jemdev5
+  name: beta
   color: "#123456"
   is_production: false
 authentication:
   mode: cognito
   session_max_age: 28800
-  session_cookie_name: lsmc_atlas_session
+  session_cookie_name: daylily_atlas_session
   cognito:
     region: us-west-2
     user_pool_id: atlas-beta-smoke-pool
@@ -139,7 +139,7 @@ authentication:
 """,
     encoding="utf-8",
 )
-os.environ.setdefault("LSMC_ATLAS_CONFIG_FILE", str(atlas_config_file))
+os.environ.setdefault("DAYLILY_ATLAS_CONFIG_FILE", str(atlas_config_file))
 os.environ.setdefault("TAPDB_CONFIG_PATH", str(tapdb_config_file))
 
 os.environ.setdefault(
@@ -617,7 +617,7 @@ def test_cross_repo_beta_smoke(monkeypatch):
                 "artifacts": [
                     {
                         "artifact_type": "fastq",
-                        "bucket": "beta-analysis-artifacts",
+                        "bucket": "example-bucket",
                         "filename": "reads.fastq.gz",
                         "lane": lane,
                         "library_barcode": library_barcode,
@@ -649,7 +649,7 @@ def test_cross_repo_beta_smoke(monkeypatch):
         dewey_client = SmokeDeweyClient()
         input_artifact_euid = dewey_client.register_artifact(
             artifact_type="fastq",
-            storage_uri="s3://beta-analysis-artifacts/input.fastq.gz",
+            storage_uri="s3://example-bucket/input.fastq.gz",
             metadata={"producer_system": "smoke"},
         )
         ursa_app = create_ursa_app(
@@ -670,13 +670,13 @@ def test_cross_repo_beta_smoke(monkeypatch):
             settings=Settings(
                 aws_profile="",
                 cors_origins="*",
-                deployment_name="jemdev5",
+                deployment_name="beta",
                 allowed_hosts="testserver,localhost,127.0.0.1",
                 session_secret_key="test-session-secret",
                 ursa_observability_service_token="ursa-smoke-observability-token",
                 ursa_write_service_token="ursa-smoke-key",
                 ursa_tapdb_admin_service_token="ursa-smoke-tapdb-token",
-                ursa_internal_output_bucket="beta-analysis-artifacts",
+                ursa_internal_output_bucket="example-bucket",
                 bloom_base_url="https://testserver",
                 bloom_api_token="bloom-smoke-token",
                 atlas_base_url="https://testserver",
@@ -724,7 +724,7 @@ def test_cross_repo_beta_smoke(monkeypatch):
             )
             result_artifact_euid = dewey_client.register_artifact(
                 artifact_type="vcf",
-                storage_uri="s3://beta-analysis-artifacts/result.vcf.gz",
+                storage_uri="s3://example-bucket/result.vcf.gz",
                 metadata={"producer_system": "smoke"},
             )
 

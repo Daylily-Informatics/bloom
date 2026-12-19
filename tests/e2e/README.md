@@ -1,13 +1,7 @@
-## Bloom Playwright Auth E2E
+# Browser sign-in fixtures
 
-Run:
-
-```bash
-E2E_USER_PASSWORD=... pytest tests/e2e/test_auth_e2e.py -m e2e
-```
-
-Defaults:
-- `E2E_USER_EMAIL=johnm+test@lsmc.com`
-- `BLOOM_BASE_URL=https://localhost:18912`
-
-These tests cover only the Bloom GUI login/logout browser flow.
+These cases use an existing, authorized test identity. Provide the exact HTTPS
+service origin in `BLOOM_BASE_URL`. The test runner receives `E2E_USER_EMAIL`
+and `E2E_USER_PASSWORD` through its private environment. Keep passwords out of
+the checkout and reports. The fixture does not provision a user, set a password
+or grant permissions. Login and logout use the configured identity provider.
