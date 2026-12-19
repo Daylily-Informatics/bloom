@@ -49,5 +49,8 @@ def test_container_packages_gui_auth_module() -> None:
     dockerfile = (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8")
     pyproject = (PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
-    assert "COPY auth ./auth" in dockerfile
-    assert '"auth*"' in pyproject
+    assert "COPY bloom_lims ./bloom_lims" in dockerfile
+    assert '"bloom_lims*"' in pyproject
+    assert (PROJECT_ROOT / "bloom_lims/gui/routes/auth.py").is_file()
+    assert (PROJECT_ROOT / "bloom_lims/gui/web_session.py").is_file()
+    assert "COPY auth ./auth" not in dockerfile

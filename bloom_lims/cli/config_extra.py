@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import typer
 from cli_core_yo.spec import CommandPolicy
 from rich.console import Console
 from rich.table import Table
@@ -22,18 +24,55 @@ from bloom_lims.config import (
     get_settings,
     get_template_config_path,
     get_user_config_path,
+    validate_config_content,
     validate_settings,
 )
-from bloom_lims.domain.base import BloomObj
 from bloom_lims.schema_drift import (
     run_schema_drift_check,
     write_schema_drift_report,
 )
-from bloom_lims.tapdb_adapter import BLOOMdb3
 
 console = Console()
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-REQUIRED_POLICY = CommandPolicy(runtime_guard="required")
+REQUIRED_POLICY = CommandPolicy(mutates_state=False, runtime_guard="required")
+
+
+def _apply_config(
+    input_file: Path = typer.Option(
+        ..., "--input", help="Absolute prepared YAML configuration file"
+    ),
+    replace_existing: bool = typer.Option(False, "--replace-existing"),
+) -> None:
+    """Install an explicit prepared configuration through Bloom's config API.
+
+    This does not discover service identities, merge another deployment, seed a
+    database, or restart a running service. The operator supplies the full file.
+    """
+    if not input_file.is_absolute() or not input_file.is_file():
+        raise typer.BadParameter("--input must name an existing absolute YAML file")
+    destination = get_user_config_path()
+    if not destination.is_absolute():
+        raise typer.BadParameter("BLOOM_CONFIG_PATH must be an absolute path")
+    if destination.exists() and not replace_existing:
+        raise typer.BadParameter(
+            "Configuration exists; select --replace-existing explicitly"
+        )
+    content = input_file.read_text(encoding="utf-8")
+    errors = validate_config_content(content)
+    if errors:
+        raise typer.BadParameter("Invalid configuration: " + "; ".join(errors))
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary_path = tempfile.mkstemp(
+        prefix=".bloom-config-", dir=destination.parent
+    )
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream.write(content)
+        os.replace(temporary_path, destination)
+    finally:
+        if os.path.exists(temporary_path):
+            os.unlink(temporary_path)
+    console.print(f"Configuration installed: {destination}")
 
 
 def _tapdb_schema_drift_check(target_label: str) -> tuple[int, dict[str, object], str]:
@@ -57,42 +96,6 @@ def _schema_drift_summary(payload: dict[str, object]) -> str:
         live = counts.get("live")
         return f"expected={expected} live={live}"
     return "drift report available"
-
-
-def _shell() -> None:
-    """Open interactive Python shell with BLOOM loaded."""
-    console.print("[cyan]Starting BLOOM interactive shell...[/cyan]")
-    try:
-        import IPython
-
-        bdb = BLOOMdb3()
-        bobj = BloomObj(bdb)
-        settings = get_settings()
-        IPython.start_ipython(
-            argv=[],
-            user_ns={
-                "BLOOMdb3": BLOOMdb3,
-                "BloomObj": BloomObj,
-                "bdb": bdb,
-                "bobj": bobj,
-                "settings": settings,
-            },
-        )
-    except ImportError:
-        import code
-
-        bdb = BLOOMdb3()
-        bobj = BloomObj(bdb)
-        settings = get_settings()
-        code.interact(
-            local={
-                "BLOOMdb3": BLOOMdb3,
-                "BloomObj": BloomObj,
-                "bdb": bdb,
-                "bobj": bobj,
-                "settings": settings,
-            }
-        )
 
 
 def _status() -> None:
@@ -173,7 +176,11 @@ def _doctor() -> None:
             f"(expected: {expected_env})"
         )
 
-    for module_name in ["bloom_lims.db", "bloom_lims.config", "daylily_tapdb"]:
+    for module_name in [
+        "bloom_lims.native_runtime",
+        "bloom_lims.config",
+        "daylily_tapdb",
+    ]:
         try:
             __import__(module_name)
             console.print(f"[green]✓[/green] Import: {module_name}")
@@ -232,20 +239,20 @@ def _doctor() -> None:
 
 
 def register(registry: CommandRegistry, spec: CliSpec) -> None:
-    """cli-core-yo plugin: register extra config subcommands."""
     registry.add_command(
         "config",
-        "shell",
-        _shell,
-        help_text="Open interactive Python shell with BLOOM loaded",
-        policy=REQUIRED_POLICY,
+        "apply",
+        _apply_config,
+        help_text="Install explicit prepared YAML configuration",
+        policy=CommandPolicy(mutates_state=True, runtime_guard="exempt"),
     )
+    """cli-core-yo plugin: register extra config subcommands."""
     registry.add_command(
         "config",
         "doctor",
         _doctor,
         help_text="Verify environment, dependencies, and configuration",
-        policy=REQUIRED_POLICY,
+        policy=CommandPolicy(mutates_state=True, runtime_guard="required"),
     )
     registry.add_command(
         "config",

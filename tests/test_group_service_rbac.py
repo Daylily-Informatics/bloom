@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-
 from bloom_lims.auth.services.groups import GroupService, require_canonical_role
 
 
@@ -14,7 +13,7 @@ def test_resolve_user_roles_and_groups_uses_persisted_role_not_membership(monkey
     )
 
     resolution = service.resolve_user_roles_and_groups(
-        user_id="johnm@lsmc.com",
+        user_id="staff@staff.example.invalid",
         role_hint="ADMIN",
     )
 

@@ -1,0 +1,752 @@
+{
+  "templates": [
+    {
+      "name": "Blood collection tube \u00b7 K2 EDTA",
+      "category": "container",
+      "type": "tube",
+      "subtype": "blood-edta-k2",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Blood collection tube \u00b7 K2 EDTA",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1,
+          "tube_written_details": {}
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "tube_written_details": {
+                "type": "object",
+                "properties": {
+                  "given_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "family_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "full_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "date_of_birth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "biological_sex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mrn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collection_date_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "other_written_details": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Blood collection tube \u00b7 K3 EDTA",
+      "category": "container",
+      "type": "tube",
+      "subtype": "blood-edta-k3",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Blood collection tube \u00b7 K3 EDTA",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1,
+          "tube_written_details": {}
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "tube_written_details": {
+                "type": "object",
+                "properties": {
+                  "given_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "family_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "full_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "date_of_birth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "biological_sex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mrn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collection_date_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "other_written_details": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Blood collection tube \u00b7 Sodium citrate",
+      "category": "container",
+      "type": "tube",
+      "subtype": "blood-sodium-citrate",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Blood collection tube \u00b7 Sodium citrate",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1,
+          "tube_written_details": {}
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "tube_written_details": {
+                "type": "object",
+                "properties": {
+                  "given_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "family_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "full_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "date_of_birth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "biological_sex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mrn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collection_date_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "other_written_details": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Blood collection tube \u00b7 Lithium heparin",
+      "category": "container",
+      "type": "tube",
+      "subtype": "blood-lithium-heparin",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Blood collection tube \u00b7 Lithium heparin",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1,
+          "tube_written_details": {}
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "tube_written_details": {
+                "type": "object",
+                "properties": {
+                  "given_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "family_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "full_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "date_of_birth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "biological_sex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mrn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collection_date_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "other_written_details": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Blood collection tube \u00b7 Sodium heparin",
+      "category": "container",
+      "type": "tube",
+      "subtype": "blood-sodium-heparin",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Blood collection tube \u00b7 Sodium heparin",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1,
+          "tube_written_details": {}
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "tube_written_details": {
+                "type": "object",
+                "properties": {
+                  "given_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "family_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "full_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "date_of_birth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "biological_sex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mrn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collection_date_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "other_written_details": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Blood collection tube \u00b7 Plain serum",
+      "category": "container",
+      "type": "tube",
+      "subtype": "blood-plain-serum",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Blood collection tube \u00b7 Plain serum",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1,
+          "tube_written_details": {}
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "tube_written_details": {
+                "type": "object",
+                "properties": {
+                  "given_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "family_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "full_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "date_of_birth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "biological_sex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mrn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collection_date_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "other_written_details": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Blood collection tube \u00b7 Serum separator (SST)",
+      "category": "container",
+      "type": "tube",
+      "subtype": "blood-serum-separator",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Blood collection tube \u00b7 Serum separator (SST)",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1,
+          "tube_written_details": {}
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "tube_written_details": {
+                "type": "object",
+                "properties": {
+                  "given_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "family_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "full_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "date_of_birth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "biological_sex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mrn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collection_date_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "other_written_details": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Saliva collection tube",
+      "category": "container",
+      "type": "tube",
+      "subtype": "saliva-collection",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Saliva collection tube",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1,
+          "tube_written_details": {}
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "tube_written_details": {
+                "type": "object",
+                "properties": {
+                  "given_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "family_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "full_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "date_of_birth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "biological_sex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mrn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "collection_date_text": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "other_written_details": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Plasma portion",
+      "category": "material",
+      "type": "specimen",
+      "subtype": "plasma",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Plasma portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "plasma",
+          "quantity_state": "not recorded"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "FFPE portion",
+      "category": "material",
+      "type": "specimen",
+      "subtype": "ffpe",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "FFPE portion",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "ffpe",
+          "quantity_state": "not recorded"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  ]
+}

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import logging
 import re
 import tempfile
 import tomllib
@@ -58,7 +57,7 @@ def test_expected_conda_env_name_uses_deployment_code(monkeypatch):
 def test_expected_conda_env_name_requires_explicit_deployment_code(monkeypatch):
     monkeypatch.delenv("BLOOM_DEPLOYMENT_CODE", raising=False)
     monkeypatch.delenv("DEPLOYMENT_CODE", raising=False)
-    monkeypatch.delenv("LSMC_DEPLOYMENT_CODE", raising=False)
+    monkeypatch.delenv("DAYLILY_DEPLOYMENT_CODE", raising=False)
     monkeypatch.setenv("CONDA_DEFAULT_ENV", "BLOOM-smoke")
     with pytest.raises(RuntimeError, match="Bloom requires explicit"):
         expected_conda_env_name()
@@ -131,24 +130,26 @@ def test_nested_env_overrides_template_defaults(monkeypatch):
 def test_external_broker_configuration_from_shared_env(monkeypatch, tmp_path: Path):
     ca_bundle = tmp_path / "ca-bundle.pem"
     ca_bundle.write_text("TEST CA\n", encoding="utf-8")
-    monkeypatch.setenv("LSMC_AUTH_MODE", "external_broker")
-    monkeypatch.setenv("LSMC_AUTH_BROKER_SERVICE_ID", "bloom")
+    monkeypatch.setenv("DAYLILY_AUTH_MODE", "external_broker")
+    monkeypatch.setenv("DAYLILY_AUTH_BROKER_SERVICE_ID", "bloom")
     monkeypatch.setenv(
-        "LSMC_AUTH_BROKER_LOGIN_URL", "https://dev.login.lsmc.com/auth/login"
+        "DAYLILY_AUTH_BROKER_LOGIN_URL",
+        "https://dev.login.staff.example.invalid/auth/login",
     )
     monkeypatch.setenv(
-        "LSMC_AUTH_BROKER_HANDOFF_EXCHANGE_URL",
-        "https://dev.login.lsmc.com/auth/handoff/consume",
+        "DAYLILY_AUTH_BROKER_HANDOFF_EXCHANGE_URL",
+        "https://dev.login.staff.example.invalid/auth/handoff/consume",
     )
-    monkeypatch.setenv("LSMC_AUTH_BROKER_SERVICE_TOKEN", "test-bloom-service-token")
+    monkeypatch.setenv("DAYLILY_AUTH_BROKER_SERVICE_TOKEN", "test-bloom-service-token")
     monkeypatch.setenv(
-        "LSMC_AUTH_BROKER_CALLBACK_URL",
-        "https://localhost:8912/auth/lsmc/callback",
+        "DAYLILY_AUTH_BROKER_CALLBACK_URL",
+        "https://localhost:8912/auth/daylily/callback",
     )
     monkeypatch.setenv(
-        "LSMC_AUTH_BROKER_LOGOUT_URL", "https://dev.login.lsmc.com/auth/logout"
+        "DAYLILY_AUTH_BROKER_LOGOUT_URL",
+        "https://dev.login.staff.example.invalid/auth/logout",
     )
-    monkeypatch.setenv("LSMC_AUTH_BROKER_CA_BUNDLE", str(ca_bundle))
+    monkeypatch.setenv("DAYLILY_AUTH_BROKER_CA_BUNDLE", str(ca_bundle))
     get_settings.cache_clear()
 
     settings = BloomSettings()
@@ -164,6 +165,26 @@ def test_external_broker_configuration_from_shared_env(monkeypatch, tmp_path: Pa
 def test_external_broker_mode_requires_explicit_settings():
     with pytest.raises(ValidationError, match="external broker auth requires"):
         BloomSettings(auth={"mode": "external_broker"})
+
+
+def test_workforce_and_administrators_use_the_configured_domains(monkeypatch):
+    from bloom_lims.auth import workforce
+
+    settings = BloomSettings(
+        auth={
+            "cognito_allowed_domains": ["Staff.Example.Test", "partner.example.test"],
+            "access_admin_domain": "Staff.Example.Test",
+        }
+    )
+    monkeypatch.setattr(workforce, "get_settings", lambda: settings)
+    workforce.require_access_admin_email("owner@staff.example.test")
+    assert workforce.workforce_email("reader@partner.example.test") == (
+        "reader@partner.example.test"
+    )
+    with pytest.raises(PermissionError):
+        workforce.require_access_admin_email("reader@partner.example.test")
+    with pytest.raises(PermissionError):
+        workforce.workforce_email("other@outside.example.test")
 
 
 def test_env_overrides_user_yaml_for_auth_cognito_domain(monkeypatch, tmp_path: Path):
@@ -223,21 +244,18 @@ def test_build_default_config_template_injects_fresh_jwt_secret():
             "logout_url": "",
             "ca_bundle": "",
         }
-        assert auth["cognito_allowed_domains"] == [
-            "lsmc.com",
-            "lsmc.bio",
-            "lsmc.life",
-            "daylilyinformatics.com",
-        ]
-        assert (
-            auth["cognito_default_tenant_id"] == "00000000-0000-0000-0000-000000000000"
-        )
-        assert auth["auto_provision_allowed_domains"] == ["lsmc.com"]
+        assert auth["cognito_allowed_domains"] == []
+        assert auth["access_admin_domain"] == ""
+        assert auth["cognito_transaction_db"] == ""
+        assert data["aws"]["profile"] == ""
+        assert data["network"]["approved_domain_suffixes"] == []
+        assert "cognito_default_tenant_id" not in auth
+        assert "auto_provision_allowed_domains" not in auth
         assert data["network"]["allowed_hosts"] == []
         assert data["tapdb"]["domain_registry_path"] == ""
         assert data["tapdb"]["prefix_ownership_registry_path"] == ""
         assert data["tapdb"]["config_path"] == ""
-        assert "daylilyinformatics.bio" not in template
+        assert "operator-bio.example.invalid" not in template
 
 
 def test_settings_sources_do_not_include_dotenv():
@@ -261,16 +279,17 @@ def test_runtime_context_requires_explicit_tapdb_paths(monkeypatch):
     temp_home = Path(tempfile.mkdtemp())
     monkeypatch.setenv("HOME", str(temp_home))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(temp_home / ".config"))
-    monkeypatch.delenv("BLOOM_DEPLOYMENT_CODE", raising=False)
-    monkeypatch.delenv("DEPLOYMENT_CODE", raising=False)
-    monkeypatch.delenv("LSMC_DEPLOYMENT_CODE", raising=False)
+    monkeypatch.delenv("BLOOM_CONFIG_PATH", raising=False)
+    monkeypatch.setenv("BLOOM_DEPLOYMENT_CODE", "explicit-paths")
+    monkeypatch.setenv("BLOOM_TAPDB__SCHEMA_NAME", "tapdb_bloom_tests_dev")
     monkeypatch.delenv("BLOOM_TAPDB__CONFIG_PATH", raising=False)
     monkeypatch.delenv("BLOOM_TAPDB__DOMAIN_REGISTRY_PATH", raising=False)
     monkeypatch.delenv("BLOOM_TAPDB__PREFIX_OWNERSHIP_REGISTRY_PATH", raising=False)
     get_settings.cache_clear()
 
-    with pytest.raises(RuntimeError, match="Bloom requires explicit"):
-        get_tapdb_runtime_context(BloomSettings())
+    settings = BloomSettings(storage={"upload_dir": str(temp_home / "uploads")})
+    with pytest.raises(RuntimeError, match="tapdb.config_path is required"):
+        get_tapdb_runtime_context(settings)
 
 
 @pytest.mark.parametrize(
@@ -334,9 +353,9 @@ def test_strict_app_startup_accepts_synthesized_test_config(
     assert app.title == "FastAPI"
 
 
-def test_create_app_does_not_mount_upload_or_tmp_static_dirs(
-    monkeypatch, tmp_path: Path
-):
+def test_only_public_assets_are_mounted_as_static_files(monkeypatch, tmp_path: Path):
+    from starlette.routing import Mount
+
     from bloom_lims.app import create_app
 
     monkeypatch.delenv("BLOOM_SKIP_STARTUP_VALIDATION", raising=False)
@@ -348,12 +367,11 @@ def test_create_app_does_not_mount_upload_or_tmp_static_dirs(
     get_settings.cache_clear()
 
     app = create_app()
-    mount_paths = {
-        path for route in app.routes if (path := getattr(route, "path", None))
-    }
+    mount_paths = {route.path for route in app.routes if isinstance(route, Mount)}
 
     assert "/static" in mount_paths
-    assert "/templates" in mount_paths
+    # Jinja renders templates server-side. Their sources must stay private.
+    assert "/templates" not in mount_paths
     assert "/uploads" not in mount_paths
     assert "/tmp" not in mount_paths
 
@@ -377,26 +395,12 @@ def test_validate_settings_warns_when_atlas_webhook_secret_missing(monkeypatch):
     assert any("20-character alphanumeric secret" in warning for warning in warnings)
 
 
-def test_create_app_logs_atlas_webhook_secret_warning(
-    monkeypatch, tmp_path: Path, caplog
-):
-    from bloom_lims.app import create_app
-
-    monkeypatch.delenv("BLOOM_SKIP_STARTUP_VALIDATION", raising=False)
-    monkeypatch.setenv(
-        "BLOOM_TAPDB__CONFIG_PATH", str(tmp_path / "missing-startup-config.yaml")
-    )
-    monkeypatch.setenv("BLOOM_ATLAS__WEBHOOK_SECRET", "")
-
-    ensure_test_runtime_environment()
+def test_configured_atlas_secret_clears_the_validation_warning(monkeypatch):
+    monkeypatch.setenv("BLOOM_ATLAS__WEBHOOK_SECRET", generate_example_webhook_secret())
     get_settings.cache_clear()
-    caplog.set_level(logging.WARNING)
-
-    create_app()
-
-    assert any(
-        "Atlas webhook signature secret is not configured" in message
-        for message in caplog.messages
+    assert not any(
+        "Atlas webhook signature secret is not configured" in warning
+        for warning in validate_settings()
     )
 
 
@@ -427,7 +431,7 @@ def test_tapdb_contract_defaults_match_shipped_templates(monkeypatch, tmp_path: 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(temp_home / ".config"))
     monkeypatch.setenv("BLOOM_DEPLOYMENT_CODE", "template-check")
     monkeypatch.setenv("DEPLOYMENT_CODE", "template-check")
-    monkeypatch.setenv("LSMC_DEPLOYMENT_CODE", "template-check")
+    monkeypatch.setenv("DAYLILY_DEPLOYMENT_CODE", "template-check")
     monkeypatch.delenv("BLOOM_CONFIG_PATH", raising=False)
     for key in (
         "MERIDIAN_DOMAIN_CODE",
@@ -447,8 +451,7 @@ def test_tapdb_contract_defaults_match_shipped_templates(monkeypatch, tmp_path: 
     settings = BloomSettings(storage={"upload_dir": str(tmp_path / "uploads")})
     expected_tapdb_spec = read_pyproject_dependency_spec("daylily-tapdb")
 
-    assert expected_tapdb_spec == "==10.1.3"
-    assert assert_tapdb_version()
+    assert expected_tapdb_spec == f"=={assert_tapdb_version()}"
     assert settings.tapdb.owner_repo_name == DEFAULT_TAPDB_OWNER_REPO_NAME
     assert settings.tapdb.domain_code == DEFAULT_TAPDB_DOMAIN_CODE
     assert settings.tapdb.domain_registry_path == ""
@@ -574,10 +577,13 @@ def test_tapdb_contract_defaults_match_shipped_templates(monkeypatch, tmp_path: 
 
 def test_settings_accept_network_allowed_hosts() -> None:
     settings = BloomSettings(
-        network={"allowed_hosts": ["bloom.dev2.lsmc.life", "54.218.100.68"]}
+        network={"allowed_hosts": ["bloom.science.example.invalid", "192.0.2.67"]}
     )
 
-    assert settings.network.allowed_hosts == ["bloom.dev2.lsmc.life", "54.218.100.68"]
+    assert settings.network.allowed_hosts == [
+        "bloom.science.example.invalid",
+        "192.0.2.67",
+    ]
 
 
 def test_effective_config_summary_redacts_sensitive_values(monkeypatch, tmp_path: Path):

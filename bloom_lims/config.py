@@ -33,8 +33,6 @@ from pydantic_settings.sources import (
     YamlConfigSettingsSource,
 )
 
-from bloom_lims.domain_access import APPROVED_WEB_DOMAIN_SUFFIXES
-
 logger = logging.getLogger(__name__)
 
 DEFAULT_BLOOM_WEB_PORT = 8912
@@ -85,18 +83,28 @@ def _resolve_deployment_code() -> str:
     env_candidates = (
         os.environ.get("BLOOM_DEPLOYMENT_CODE")
         or os.environ.get("DEPLOYMENT_CODE")
-        or os.environ.get("LSMC_DEPLOYMENT_CODE")
+        or os.environ.get("DAYLILY_DEPLOYMENT_CODE")
     )
     if env_candidates:
         return _sanitize_deployment_code(env_candidates)
     raise RuntimeError(
         "Bloom requires explicit BLOOM_DEPLOYMENT_CODE, DEPLOYMENT_CODE, "
-        "or LSMC_DEPLOYMENT_CODE"
+        "or DAYLILY_DEPLOYMENT_CODE"
     )
 
 
 def _explicit_config_file_override() -> Path | None:
-    raw = str(os.environ.get(_CONFIG_FILE_OVERRIDE_ENV) or "").strip()
+    from cli_core_yo.errors import ContextNotInitializedError
+    from cli_core_yo.runtime import get_context
+
+    try:
+        context = get_context()
+    except ContextNotInitializedError:
+        context = None  # HTTP and worker processes have no CLI invocation.
+    if context is not None and context.spec.prog_name == "bloom":
+        raw = context.settings.config.original
+    else:
+        raw = str(os.environ.get(_CONFIG_FILE_OVERRIDE_ENV) or "").strip()
     if not raw:
         return None
     if raw.startswith("~"):
@@ -605,7 +613,7 @@ class TapDBRuntimeContext(BaseModel):
     prefix_ownership_registry_path: str = ""
     strict_namespace: bool = True
     config_path: str = ""
-    aws_profile: str = "lsmc"
+    aws_profile: str
     aws_region: str = "us-west-2"
 
 
@@ -650,71 +658,65 @@ class APISettings(BaseModel):
         default_factory=_get_default_api_version, description="API version"
     )
     prefix: str = Field(default="/api/v1", description="API URL prefix")
-    # Native DAG-v2 GET routes only; never add this credential to Bloom API tokens.
-    dag_read_token_sha256: str = Field(default="", description="DAG read bearer SHA256")
-    dag_read_actor: str = Field(default="", description="Prepared native DAG read actor")
-
-    @model_validator(mode="after")
-    def validate_dag_read_credential(self) -> "APISettings":
-        if bool(self.dag_read_token_sha256) != bool(self.dag_read_actor):
-            raise ValueError("Bloom DAG read token hash and actor must be configured together")
-        if self.dag_read_token_sha256 and not re.fullmatch(
-            r"[0-9a-f]{64}", self.dag_read_token_sha256
-        ):
-            raise ValueError("Bloom DAG read token hash must be lowercase SHA256")
-        if self.dag_read_actor and (
-            self.dag_read_actor != self.dag_read_actor.strip()
-            or len(self.dag_read_actor) > 128
-        ):
-            raise ValueError("Bloom DAG read actor must be exact and at most 128 characters")
-        return self
-
     pagination_default_size: int = Field(default=50, description="Default page size")
     pagination_max_size: int = Field(default=1000, description="Maximum page size")
 
     rate_limit_enabled: bool = Field(default=True, description="Enable rate limiting")
-    rate_limit_requests: int = Field(default=100, description="Requests per window")
-    rate_limit_window_seconds: int = Field(default=60, description="Rate limit window")
+    rate_limit_requests: int = Field(default=240, description="Requests per minute")
+    rate_limit_requests_per_hour: int = Field(
+        default=4000, description="Requests per hour"
+    )
+    rate_limit_burst_size: int = Field(default=40, description="Burst token capacity")
 
     request_timeout_seconds: int = Field(default=30, description="Request timeout")
     long_running_timeout_seconds: int = Field(
         default=300, description="Long-running op timeout"
     )
 
-    cors_origins: List[str] = Field(
-        default_factory=lambda: [
-            f"https://{item}" for item in APPROVED_WEB_DOMAIN_SUFFIXES
-        ],
-        description="Allowed CORS origins",
-    )
     cors_allow_credentials: bool = Field(default=True, description="Allow credentials")
 
 
 class AWSSettings(BaseModel):
     """AWS configuration."""
 
-    profile: str = Field(default="lsmc", description="AWS profile name")
+    profile: str = Field(default="", description="Deployment AWS profile name")
     region: str = Field(default="us-west-2", description="Default AWS region")
 
 
+def _domain(value: str, field: str) -> str:
+    name = _validate_bare_host(value, field_name=field).lower()
+    if not name or any(c in name for c in "*@:") or any(c.isspace() for c in name):
+        raise ValueError(f"{field} requires a bare domain name")
+    return name
+
+
 class NetworkSettings(BaseModel):
-    """Inbound host allowlist extensions."""
+    """Trusted hosts and origins for this installation."""
 
     allowed_hosts: List[str] = Field(
         default_factory=list,
-        description="Additional hostnames or IPs trusted by middleware",
+        description="Exact hostnames or IPs trusted by middleware",
     )
+    approved_domain_suffixes: List[str] = Field(
+        default_factory=list,
+        description="Explicit domains whose subdomains are also trusted",
+    )
+
+    @field_validator("approved_domain_suffixes")
+    @classmethod
+    def normalize_suffixes(cls, domains: list[str]) -> list[str]:
+        return [_domain(item, "network.approved_domain_suffixes") for item in domains]
 
 
 class UISettings(BaseModel):
     """UI metadata configuration."""
 
     support_email: str = Field(
-        default="support@dyly.bio",
+        default="",
         description="Support contact email shown in the GUI footer/help page",
     )
     github_repo_url: str = Field(
-        default="https://github.com/Daylily-Informatics/bloom",
+        default="",
         description="Repository URL shown in the GUI footer/help page",
     )
     show_environment_chrome: bool = Field(
@@ -746,7 +748,7 @@ class DeploymentSettings(BaseModel):
 
 
 class ExternalBrokerSettings(BaseModel):
-    """Browser-auth broker settings for the LSMC login broker contract."""
+    """Browser-auth broker settings for the DAYLILY login broker contract."""
 
     service_id: str = Field(default="bloom", description="Broker service identifier")
     login_url: str = Field(default="", description="External broker login URL")
@@ -789,6 +791,10 @@ class AuthSettings(BaseModel):
     cognito_domain: str = Field(
         default="", description="Cognito hosted UI domain (bare host only)"
     )
+    cognito_transaction_db: str = Field(
+        default="",
+        description="Absolute private SQLite transaction store for direct Cognito workers",
+    )
     cognito_redirect_uri: str = Field(default="", description="Cognito redirect URI")
     cognito_logout_redirect_uri: str = Field(
         default="", description="Cognito logout redirect URI"
@@ -798,21 +804,12 @@ class AuthSettings(BaseModel):
         description="Cognito OAuth scopes",
     )
     cognito_allowed_domains: List[str] = Field(
-        default_factory=lambda: [
-            "lsmc.com",
-            "lsmc.bio",
-            "lsmc.life",
-            "daylilyinformatics.com",
-        ],
-        description="Allowed email domains",
+        default_factory=list,
+        description="Exact workforce email domains for both authentication modes",
     )
-    cognito_default_tenant_id: str = Field(
-        default="00000000-0000-0000-0000-000000000000",
-        description="Default tenant UUID for auto-provisioned Cognito users",
-    )
-    auto_provision_allowed_domains: List[str] = Field(
-        default_factory=lambda: ["lsmc.com"],
-        description="Email domains allowed to auto-provision missing users",
+    access_admin_domain: str = Field(
+        default="",
+        description="One workforce domain eligible for access administration",
     )
     external_broker: ExternalBrokerSettings = Field(
         default_factory=ExternalBrokerSettings,
@@ -825,6 +822,16 @@ class AuthSettings(BaseModel):
 
     session_timeout_minutes: int = Field(default=30, description="Session timeout")
     max_sessions_per_user: int = Field(default=5, description="Max concurrent sessions")
+
+    @field_validator("cognito_allowed_domains")
+    @classmethod
+    def validate_workforce_domains(cls, domains: list[str]) -> list[str]:
+        return [_domain(item, "auth.cognito_allowed_domains") for item in domains]
+
+    @field_validator("access_admin_domain")
+    @classmethod
+    def normalize_admin_domain(cls, domain: str) -> str:
+        return _domain(domain, "auth.access_admin_domain") if domain else ""
 
     @field_validator("cognito_domain")
     @classmethod
@@ -841,19 +848,19 @@ class AuthSettings(BaseModel):
 
     @model_validator(mode="after")
     def apply_shared_broker_environment(self) -> "AuthSettings":
-        shared_mode = _read_first_env("LSMC_AUTH_MODE")
+        shared_mode = _read_first_env("DAYLILY_AUTH_MODE")
         if shared_mode:
             self.mode = self.validate_mode(shared_mode)
         shared_broker = {
-            "service_id": _read_first_env("LSMC_AUTH_BROKER_SERVICE_ID"),
-            "login_url": _read_first_env("LSMC_AUTH_BROKER_LOGIN_URL"),
+            "service_id": _read_first_env("DAYLILY_AUTH_BROKER_SERVICE_ID"),
+            "login_url": _read_first_env("DAYLILY_AUTH_BROKER_LOGIN_URL"),
             "handoff_exchange_url": _read_first_env(
-                "LSMC_AUTH_BROKER_HANDOFF_EXCHANGE_URL"
+                "DAYLILY_AUTH_BROKER_HANDOFF_EXCHANGE_URL"
             ),
-            "service_token": _read_first_env("LSMC_AUTH_BROKER_SERVICE_TOKEN"),
-            "callback_url": _read_first_env("LSMC_AUTH_BROKER_CALLBACK_URL"),
-            "logout_url": _read_first_env("LSMC_AUTH_BROKER_LOGOUT_URL"),
-            "ca_bundle": _read_first_env("LSMC_AUTH_BROKER_CA_BUNDLE"),
+            "service_token": _read_first_env("DAYLILY_AUTH_BROKER_SERVICE_TOKEN"),
+            "callback_url": _read_first_env("DAYLILY_AUTH_BROKER_CALLBACK_URL"),
+            "logout_url": _read_first_env("DAYLILY_AUTH_BROKER_LOGOUT_URL"),
+            "ca_bundle": _read_first_env("DAYLILY_AUTH_BROKER_CA_BUNDLE"),
         }
         current = self.external_broker.model_dump()
         updated = {
@@ -970,6 +977,10 @@ class DeweySettings(BaseModel):
 
 class ZebraDaySettings(BaseModel):
     """zebra_day integration settings."""
+
+    dispatch_enabled: bool = Field(
+        default=False, description="Select real Zebra Day label dispatch"
+    )
 
     base_url: str = Field(default="", description="zebra_day API base URL")
     token: str = Field(default="", description="zebra_day internal API bearer token")
@@ -1228,8 +1239,15 @@ class BloomSettings(BaseSettings):
 
 
 @lru_cache()
-def get_settings() -> BloomSettings:
+def _settings_for_path(path: Path) -> BloomSettings:
     return BloomSettings()
+
+
+def get_settings() -> BloomSettings:
+    return _settings_for_path(_user_config_file())
+
+
+get_settings.cache_clear = _settings_for_path.cache_clear
 
 
 def get_tapdb_runtime_context(
@@ -1254,6 +1272,8 @@ def get_tapdb_runtime_context(
         settings.tapdb.prefix_ownership_registry_path,
         field_name="tapdb.prefix_ownership_registry_path",
     )
+    if not settings.aws.profile.strip():
+        raise RuntimeError("aws.profile is required for the Bloom TapDB runtime")
     return TapDBRuntimeContext(
         target_label="target",
         client_id=settings.tapdb.client_id.strip(),
@@ -1266,7 +1286,7 @@ def get_tapdb_runtime_context(
         prefix_ownership_registry_path=prefix_ownership_registry_path,
         strict_namespace=settings.tapdb.strict_namespace,
         config_path=config_path,
-        aws_profile=(settings.aws.profile or "lsmc").strip(),
+        aws_profile=settings.aws.profile.strip(),
         aws_region=(settings.aws.region or "us-west-2").strip(),
     )
 
@@ -1352,7 +1372,7 @@ def validate_settings() -> List[str]:
     except Exception as exc:
         warnings.append(f"TapDB version check failed: {exc}")
 
-    if not settings.auth.cognito_user_pool_id:
+    if settings.auth.mode == "cognito" and not settings.auth.cognito_user_pool_id:
         warnings.append(
             "Cognito configuration is missing (auth.cognito_user_pool_id). "
             f"Set it in the deployment YAML config: {get_user_config_path()}"

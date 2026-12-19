@@ -4,14 +4,6 @@ import re
 from collections.abc import Iterable
 from urllib.parse import urlsplit
 
-APPROVED_WEB_DOMAIN_SUFFIXES: tuple[str, ...] = (
-    "lsmc.com",
-    "lsmc.bio",
-    "lsmc.life",
-    "dyly.bio",
-    "daylilyinformatics.bio",
-    "inflectionmedicine.com",
-)
 _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "[::1]", "testserver"})
 
 
@@ -32,13 +24,13 @@ def _normalize_host(value: str) -> str:
     return host.rstrip(".").lower()
 
 
-def is_approved_domain(host: str) -> bool:
+def is_approved_domain(host: str, approved_domains: Iterable[str]) -> bool:
     normalized = _normalize_host(host)
     if not normalized:
         return False
     return any(
         normalized == item or normalized.endswith(f".{item}")
-        for item in APPROVED_WEB_DOMAIN_SUFFIXES
+        for item in approved_domains
     )
 
 
@@ -87,6 +79,7 @@ def is_allowed_origin(
     *,
     allow_local: bool,
     additional_hosts: Iterable[str] | None = None,
+    approved_domains: Iterable[str] = (),
 ) -> bool:
     candidate = str(origin or "").strip()
     if not candidate:
@@ -101,16 +94,17 @@ def is_allowed_origin(
         return allow_local or _is_configured_host(host, additional_hosts)
     if _is_configured_host(host, additional_hosts):
         return parsed.scheme == "https"
-    return parsed.scheme == "https" and is_approved_domain(host)
+    return parsed.scheme == "https" and is_approved_domain(host, approved_domains)
 
 
 def build_trusted_hosts(
     *,
     allow_local: bool,
     additional_hosts: Iterable[str] | None = None,
+    approved_domains: Iterable[str] = (),
 ) -> list[str]:
     hosts: list[str] = []
-    for domain in APPROVED_WEB_DOMAIN_SUFFIXES:
+    for domain in approved_domains:
         hosts.extend([domain, f"*.{domain}"])
     if allow_local:
         hosts.extend(sorted(_LOCAL_HOSTS | {"::1"}))
@@ -124,11 +118,12 @@ def build_allowed_origin_regex(
     *,
     allow_local: bool,
     additional_hosts: Iterable[str] | None = None,
+    approved_domains: Iterable[str] = (),
 ) -> str:
-    domain_expr = "|".join(re.escape(item) for item in APPROVED_WEB_DOMAIN_SUFFIXES)
-    patterns = [
-        rf"https://(?:[A-Za-z0-9-]+\.)*(?:{domain_expr})(?::\d+)?",
-    ]
+    domain_expr = "|".join(re.escape(item) for item in approved_domains)
+    patterns = []
+    if domain_expr:
+        patterns.append(rf"https://(?:[A-Za-z0-9-]+\.)*(?:{domain_expr})(?::\d+)?")
     if allow_local:
         patterns.append(
             r"https?://(?:localhost|127\.0\.0\.1|testserver|\[::1\])(?::\d+)?"

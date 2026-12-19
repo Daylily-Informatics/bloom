@@ -19,6 +19,7 @@ from bloom_lims.config import get_settings
 from bloom_lims.schema_drift import read_schema_drift_report
 from bloom_lims.tapdb_dag import bloom_tapdb_dag_obs_services_fragment
 
+DOCUMENTATION_CONTRACT = "dayhoff.documentation.v1"
 CONTRACT_VERSION = "v3"
 SERVICE_NAME = "bloom"
 
@@ -186,6 +187,12 @@ class BloomObservabilityStore:
                     "kind": "discovery",
                 },
                 {
+                    "path": "/obs_documentation",
+                    "auth": "operator_or_service_token",
+                    "kind": "documentation",
+                    "contract_version": DOCUMENTATION_CONTRACT,
+                },
+                {
                     "path": "/api_health",
                     "auth": "operator_or_service_token",
                     "kind": "api_rollup",
@@ -347,9 +354,14 @@ class BloomObservabilityStore:
             dag_advertisement=self._dag_advertisement
         )
         mounted_paths = self._mounted_route_paths()
-        missing = sorted({item["path"] for item in snapshot["endpoints"]} - mounted_paths)
+        missing = sorted(
+            {item["path"] for item in snapshot["endpoints"]} - mounted_paths
+        )
         if missing:
-            raise RuntimeError("Advertised Bloom capability routes are not mounted: " + ", ".join(missing))
+            raise RuntimeError(
+                "Advertised Bloom capability routes are not mounted: "
+                + ", ".join(missing)
+            )
         observed_at = _utcnow()
         snapshot["observed_at"] = observed_at
         return self.projection(observed_at=observed_at), snapshot
@@ -471,6 +483,7 @@ class BloomObservabilityStore:
             "/healthz",
             "/readyz",
             "/obs_services",
+            "/obs_documentation",
             "/api_health",
             "/endpoint_health",
             "/db_health",
@@ -518,6 +531,12 @@ def _probe_projection(observed_at: str) -> ProjectionMetadata:
         last_synced_at=observed_at,
         detail=None,
     )
+
+
+def build_anomaly_frame(request: Request) -> dict[str, Any]:
+    """Timestamp the completed native read, including a successful empty inventory."""
+    payload = base_frame(request, status="ok")
+    return _with_projection(payload, _probe_projection(payload["observed_at"]))
 
 
 def build_healthz_payload(

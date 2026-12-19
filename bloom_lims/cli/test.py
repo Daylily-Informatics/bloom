@@ -14,7 +14,7 @@ from pathlib import Path
 
 import typer
 
-from bloom_lims.cli._registry_v2 import EXEMPT_LONG_RUNNING, register_group_commands
+from bloom_lims.cli._registry import FORWARD_ARGS, register_group_commands
 
 test_app = typer.Typer(help="Test execution commands", no_args_is_help=True)
 
@@ -45,6 +45,6 @@ def register(registry: CommandRegistry, spec: CliSpec) -> None:
         "test",
         "Test execution commands.",
         [
-            ("run", run, EXEMPT_LONG_RUNNING),
+            ("run", run, FORWARD_ARGS),
         ],
     )

@@ -19,13 +19,16 @@ def test_bloom_allows_approved_origin_preflight() -> None:
         response = client.options(
             "/",
             headers={
-                "Origin": "https://portal.lsmc.bio",
+                "Origin": "https://portal.services.example.invalid",
                 "Access-Control-Request-Method": "GET",
             },
         )
 
     assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == "https://portal.lsmc.bio"
+    assert (
+        response.headers["access-control-allow-origin"]
+        == "https://portal.services.example.invalid"
+    )
 
 
 def test_bloom_rejects_disallowed_origin() -> None:
@@ -56,27 +59,27 @@ def test_bloom_rejects_disallowed_host() -> None:
 
 
 def test_domain_access_allows_explicit_dns_and_ip_hosts() -> None:
-    configured_hosts = ["bloom.dev2.lsmc.life", "54.218.100.68", "2600:1f14::1234"]
+    configured_hosts = ["bloom.science.example.invalid", "192.0.2.67", "2001:db8::1234"]
 
-    assert "bloom.dev2.lsmc.life" in build_trusted_hosts(
+    assert "bloom.science.example.invalid" in build_trusted_hosts(
         allow_local=False,
         additional_hosts=configured_hosts,
     )
-    assert "54.218.100.68" in build_trusted_hosts(
+    assert "192.0.2.67" in build_trusted_hosts(
         allow_local=False,
         additional_hosts=configured_hosts,
     )
-    assert "[2600:1f14::1234]" in build_trusted_hosts(
-        allow_local=False,
-        additional_hosts=configured_hosts,
-    )
-    assert is_allowed_origin(
-        "https://bloom.dev2.lsmc.life",
+    assert "[2001:db8::1234]" in build_trusted_hosts(
         allow_local=False,
         additional_hosts=configured_hosts,
     )
     assert is_allowed_origin(
-        "https://54.218.100.68:8912",
+        "https://bloom.science.example.invalid",
+        allow_local=False,
+        additional_hosts=configured_hosts,
+    )
+    assert is_allowed_origin(
+        "https://192.0.2.67:8912",
         allow_local=False,
         additional_hosts=configured_hosts,
     )
@@ -85,7 +88,7 @@ def test_domain_access_allows_explicit_dns_and_ip_hosts() -> None:
             allow_local=False,
             additional_hosts=configured_hosts,
         ),
-        "https://[2600:1f14::1234]:8912",
+        "https://[2001:db8::1234]:8912",
     )
 
 
@@ -95,3 +98,22 @@ def test_domain_access_allows_explicit_localhost_in_production_mode() -> None:
         allow_local=False,
         additional_hosts=["localhost"],
     )
+
+
+def test_only_supplied_suffixes_admit_subdomains() -> None:
+    domains = ["example.test"]
+    hosts = build_trusted_hosts(allow_local=False, approved_domains=domains)
+    assert hosts == ["example.test", "*.example.test"]
+    pattern = build_allowed_origin_regex(allow_local=False, approved_domains=domains)
+    for origin, allowed in (
+        ("https://example.test", True),
+        ("https://bloom.example.test", True),
+        ("https://otherexample.test", False),
+        ("http://bloom.example.test", False),
+        ("https://portal.services.example.invalid", False),
+    ):
+        assert (
+            is_allowed_origin(origin, allow_local=False, approved_domains=domains)
+            is allowed
+        )
+        assert bool(re.fullmatch(pattern, origin)) is allowed

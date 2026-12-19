@@ -9,13 +9,15 @@ from pathlib import Path
 from cli_core_yo.app import create_app as _create_app
 from cli_core_yo.app import run
 from cli_core_yo.spec import (
+    BackendValidationSpec,
     CliSpec,
-    ContextOptionSpec,
-    InvocationContextSpec,
     ConfigSpec,
+    ContextOptionSpec,
     EnvSpec,
+    ExecutionBackendSpec,
+    InvocationContextSpec,
     PluginSpec,
-    PolicySpec,
+    RuntimeSpec,
     XdgSpec,
 )
 
@@ -105,9 +107,20 @@ spec = CliSpec(
     xdg=XdgSpec(
         app_dir_name=f"bloom-{_resolve_deployment_code()}",
     ),
-    policy=PolicySpec(),
+    runtime=RuntimeSpec(
+        allow_skip_check=True,
+        default_backend="conda",
+        supported_backends=(
+            ExecutionBackendSpec(
+                name="conda",
+                kind="conda",
+                entry_guidance="source ./activate <deploy-name>",
+                validation=BackendValidationSpec(env_vars=("CONDA_PREFIX",)),
+            ),
+        ),
+    ),
     config=ConfigSpec(
-        xdg_relative_path=f"bloom-config-{_resolve_deployment_code()}.yaml",
+        env_var="BLOOM_CONFIG_PATH",
         template_bytes=build_default_config_template(),
         validator=_validate_bloom_config,
     ),
@@ -117,10 +130,16 @@ spec = CliSpec(
         activate_script_name=f"{ACTIVATE_SCRIPT} <deploy-name>",
         deactivate_script_name=DEACTIVATE_SCRIPT,
     ),
-    context=InvocationContextSpec(options=[ContextOptionSpec(
-        name="attribution", option_flags=("--attribution",), value_type="str",
-        help="Path to an explicit TapDB v1 attribution JSON envelope for database writes.",
-    )]),
+    context=InvocationContextSpec(
+        options=[
+            ContextOptionSpec(
+                name="attribution",
+                option_flags=("--attribution",),
+                value_type="str",
+                help="Path to an explicit TapDB v1 attribution JSON envelope for database writes.",
+            )
+        ]
+    ),
     plugins=PluginSpec(
         explicit=[
             "bloom_lims.cli.server.register",
@@ -128,7 +147,6 @@ spec = CliSpec(
             "bloom_lims.cli.test.register",
             "bloom_lims.cli.quality.register",
             "bloom_lims.cli.users.register",
-            "bloom_lims.cli.integrations.register",
             "bloom_lims.cli.config_extra.register",
         ],
     ),
@@ -179,13 +197,15 @@ def _enforce_conda_env_contract(args: list[str]) -> None:
         )
 
 
-def main() -> None:
+def main() -> int:
     """Main CLI entry point."""
     args, skip_conda_env_check = _strip_skip_conda_env_check_flag(sys.argv[1:])
     if not skip_conda_env_check:
         _enforce_conda_env_contract(args)
-    raise SystemExit(run(spec, args))
+    else:
+        args = ["--skip-runtime-check", *args]
+    return run(spec, args)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

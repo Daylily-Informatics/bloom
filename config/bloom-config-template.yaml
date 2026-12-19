@@ -1,21 +1,14 @@
 # =============================================================================
 # BLOOM LIMS Configuration Template
 # =============================================================================
-# Copy this file to ~/.config/bloom-<deployment>/bloom-config-<deployment>.yaml and customize as needed.
-#
-# Configuration precedence (highest to lowest):
-#   1. Environment variables (BLOOM_* prefix) for non-Cognito settings
-#   2. User config file (~/.config/bloom-<deployment>/bloom-config-<deployment>.yaml)
-#   3. Template defaults (this file)
-#
-# Prefer editing the deployment YAML file directly. Environment overrides remain
-# available for non-TapDB settings, but TapDB runtime selection should be driven
-# by the config file plus an explicit absolute `--config` at the TapDB CLI layer.
+# Set BLOOM_DEPLOYMENT_CODE and the absolute BLOOM_CONFIG_PATH before running
+# bloom config init. It renders both port placeholders and the signing secret.
+# Supply explicit paths and deployment settings in the resulting private YAML.
 # =============================================================================
 
 # AWS SETTINGS
 aws:
-  profile: "lsmc"
+  profile: ""                   # Name of the installation's AWS profile
   region: "us-west-2"
 
 # Application settings
@@ -27,15 +20,15 @@ debug: false
 # UI Metadata
 # -----------------------------------------------------------------------------
 ui:
-  support_email: "support@dyly.bio"
-  github_repo_url: "https://github.com/Daylily-Informatics/bloom"
+  support_email: ""
+  github_repo_url: ""
 
 # -----------------------------------------------------------------------------
 # TapDB Runtime Configuration
 # -----------------------------------------------------------------------------
 tapdb:
-  client_id: "bloom"            # TapDB client namespace key stored in config
-  database_name: "bloom"        # TapDB database namespace stored in config
+  client_id: "bloom"            # TapDB client namespace key for Bloom
+  database_name: "bloom"        # TapDB database namespace key for Bloom
   schema_name: ""               # REQUIRED explicit PostgreSQL schema namespace
   physical_database: ""         # Optional physical PostgreSQL database for shared local TapDB
   owner_repo_name: "bloom"      # TapDB owner repo token for governance checks
@@ -50,7 +43,7 @@ tapdb:
 # Storage Configuration
 # -----------------------------------------------------------------------------
 storage:
-  upload_dir: ""               # Defaults to the deployment-scoped local TapDB runtime uploads dir
+  upload_dir: ""               # REQUIRED explicit runtime upload directory
   temp_dir: "/tmp/bloom"
   max_file_size_mb: 100
   allowed_extensions:
@@ -82,16 +75,15 @@ api:
 
   # Rate limiting
   rate_limit_enabled: true
-  rate_limit_requests: 100
-  rate_limit_window_seconds: 60
+  rate_limit_requests: 240
+  rate_limit_requests_per_hour: 4000
+  rate_limit_burst_size: 40
 
   # Timeouts
   request_timeout_seconds: 30
   long_running_timeout_seconds: 300
 
-  # CORS
-  cors_origins:
-    - "*"
+  # Trusted hosts and origins come from network below.
   cors_allow_credentials: true
 
 # -----------------------------------------------------------------------------
@@ -103,6 +95,7 @@ auth:
   cognito_user_pool_id: ""
   cognito_client_id: ""
   cognito_client_secret: ""
+  cognito_transaction_db: ""    # Absolute private SQLite file for direct Cognito
   cognito_region: ""
   cognito_domain: ""
   cognito_redirect_uri: "https://localhost:__BLOOM_WEB_PORT__/auth/callback"
@@ -111,14 +104,9 @@ auth:
     - "openid"
     - "email"
     - "profile"
-  cognito_allowed_domains:
-    - "lsmc.com"
-    - "lsmc.bio"
-    - "lsmc.life"
-    - "daylilyinformatics.com"
-  cognito_default_tenant_id: "00000000-0000-0000-0000-000000000000"
-  auto_provision_allowed_domains:
-    - "lsmc.com"
+  # Both sign-in modes use exact workforce email domains.
+  cognito_allowed_domains: []
+  access_admin_domain: ""       # One member of cognito_allowed_domains
   external_broker:
     service_id: "bloom"
     login_url: ""
@@ -126,6 +114,7 @@ auth:
     service_token: ""
     callback_url: ""
     logout_url: ""
+    ca_bundle: ""
 
   # JWT settings
   jwt_secret: ""                # REQUIRED for production
@@ -148,7 +137,8 @@ deployment:
 # Network Access
 # -----------------------------------------------------------------------------
 network:
-  allowed_hosts: []
+  allowed_hosts: []             # Exact web hosts or IPs
+  approved_domain_suffixes: []  # Only when every subdomain is trusted
 
 # -----------------------------------------------------------------------------
 # Atlas Integration
@@ -178,6 +168,16 @@ dewey:
   enabled: false
   base_url: ""                  # e.g., https://dewey.example.org
   token: ""                     # Bearer token used for Dewey artifact registration APIs
+  timeout_seconds: 10
+  verify_ssl: true
+
+# -----------------------------------------------------------------------------
+# zebra_day Integration
+# -----------------------------------------------------------------------------
+zebra_day:
+  dispatch_enabled: false
+  base_url: ""                  # e.g., https://zebra-day.example.org
+  token: ""                     # Bearer token used for zebra_day shared printer/config APIs
   timeout_seconds: 10
   verify_ssl: true
 

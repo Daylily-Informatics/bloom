@@ -1,42 +1,27 @@
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Dict
+from urllib.parse import urljoin
 from zoneinfo import ZoneInfo
 
+from daylily_tapdb.timezone_utils import (
+    DEFAULT_DISPLAY_TIMEZONE,
+    normalize_display_timezone,
+)
 from jinja2 import Environment, FileSystemLoader, pass_context, select_autoescape
+from jinja2.utils import htmlsafe_json_dumps
 
 from bloom_lims import __version__
-
-try:
-    from daylily_tapdb.timezone_utils import (
-        DEFAULT_DISPLAY_TIMEZONE,
-        normalize_display_timezone,
-    )
-except Exception:
-    DEFAULT_DISPLAY_TIMEZONE = "UTC"
-
-    def normalize_display_timezone(value: str | None, default: str = "UTC") -> str:
-        candidate = str(value or "").strip()
-        if not candidate:
-            return default
-        if candidate.upper() in {"UTC", "GMT", "GMT+00:00", "Z"}:
-            return "UTC"
-        try:
-            return ZoneInfo(candidate).key
-        except Exception:
-            return default
-
 
 templates = Environment(
     loader=FileSystemLoader("templates"),
     autoescape=select_autoescape(("html", "xml")),
 )
-templates.filters["tojson"] = lambda x: json.dumps(x)
+templates.filters["tojson"] = htmlsafe_json_dumps
 
 
 def _coerce_datetime(value: Any) -> datetime | None:
@@ -128,19 +113,12 @@ def _run_git_command(*args: str) -> str:
 
 def _resolve_gui_metadata() -> Dict[str, str]:
     """Resolve source provenance from the checkout or explicit image metadata."""
-    app_name = "BLOOM LIMS"
-    support_email = ""
-    github_repo_url = "https://github.com/Daylily-Informatics/bloom"
+    from bloom_lims.config import get_settings
 
-    try:
-        from bloom_lims.config import get_settings
-
-        settings = get_settings()
-        app_name = settings.app_name
-        support_email = settings.ui.support_email
-        github_repo_url = settings.ui.github_repo_url
-    except Exception:
-        pass
+    settings = get_settings()
+    app_name = settings.app_name
+    support_email = settings.ui.support_email
+    github_repo_url = settings.ui.github_repo_url
 
     repo_root = Path(__file__).resolve().parents[2]
     if (repo_root / ".git").exists():
@@ -173,6 +151,11 @@ def _resolve_gui_metadata() -> Dict[str, str]:
         "hash": commit_hash,
         "commit": commit_hash,
         "support_email": support_email,
+        "appearance_url": (
+            urljoin(settings.auth.external_broker.login_url, "/account/preferences")
+            if settings.auth.mode == "external_broker"
+            else ""
+        ),
         "github_repo_url": github_repo_url,
     }
 

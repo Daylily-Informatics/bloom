@@ -1,9 +1,10 @@
-"""Dashboard parity checks using a small, synthetic in-memory database."""
+"""Dashboard parity checks using a small, demo in-memory database."""
 
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+from bloom_lims.dashboard_queries import queue_summary, recent_instances
 from sqlalchemy import (
     JSON,
     Boolean,
@@ -15,8 +16,6 @@ from sqlalchemy import (
     event,
 )
 from sqlalchemy.orm import Session, declarative_base
-
-from bloom_lims.dashboard_queries import queue_summary, recent_instances
 
 Base = declarative_base()
 
@@ -72,7 +71,7 @@ def test_summary_preserves_counts_normalization_and_deleted_filter(dashboard_db)
     ]
     dashboard_db.session.add_all(
         DashboardRow(
-            name=f"Synthetic row {index}",
+            name=f"Demo row {index}",
             bstatus=status,
             is_deleted=deleted,
             json_addl={"properties": {"beta_kind": kind}, "unused": "x" * 4000},
@@ -102,7 +101,7 @@ def test_recent_rows_are_bounded_and_do_not_load_metadata(dashboard_db):
     origin = datetime(2025, 1, 1)
     dashboard_db.session.add_all(
         DashboardRow(
-            name=f"Synthetic row {index}",
+            name=f"Demo row {index}",
             created_dt=origin + timedelta(days=index),
             is_deleted=index == 8,
             json_addl={
@@ -117,13 +116,13 @@ def test_recent_rows_are_bounded_and_do_not_load_metadata(dashboard_db):
     dashboard_db.session.commit()
     dashboard_db.statements.clear()
     rows = recent_instances(dashboard_db, beta_kinds=["queue_definition"])
-    assert [row.name for row in rows] == [f"Synthetic row {i}" for i in range(7, 2, -1)]
+    assert [row.name for row in rows] == [f"Demo row {i}" for i in range(7, 2, -1)]
     assert len(dashboard_db.statements) == 1
     statement = dashboard_db.statements[0]
     assert "json_addl" not in statement.split("FROM", 1)[0]
     assert "LIMIT" in statement
     dashboard_db.session.close()
-    assert rows[0].name == "Synthetic row 7"
+    assert rows[0].name == "Demo row 7"
 
 
 def test_empty_kind_selection_does_not_query(dashboard_db):

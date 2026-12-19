@@ -1,0 +1,31 @@
+{
+  "version": "1",
+  "ownership": {
+    "Z": {
+      "BC": {
+        "issuer_app_code": "bloom"
+      },
+      "BE": {
+        "issuer_app_code": "bloom"
+      },
+      "BG": {
+        "issuer_app_code": "bloom"
+      },
+      "BP": {
+        "issuer_app_code": "bloom"
+      },
+      "BR": {
+        "issuer_app_code": "bloom"
+      },
+      "BT": {
+        "issuer_app_code": "bloom"
+      },
+      "BW": {
+        "issuer_app_code": "bloom"
+      },
+      "BX": {
+        "issuer_app_code": "bloom"
+      }
+    }
+  }
+}

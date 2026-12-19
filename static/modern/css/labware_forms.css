@@ -1,0 +1,30 @@
+.labware-page-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:1.2rem; align-items:start; }
+.labware-action-layout { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); }
+.labware-form { display:grid; gap:1rem; }
+.labware-form label, .labware-field > label { display:grid; gap:.3rem; }
+.labware-form input:not([type=checkbox]), .labware-form select, .labware-form textarea, #action-select, #catalog-filter, #template-lookup select { width:100%; max-width:100%; padding:.55rem; border:1px solid var(--color-gray-600,#59666b); border-radius:.3rem; background:var(--color-gray-900,#12232b); color:inherit; }
+.labware-form input[type=checkbox] { width:auto; }
+.labware-checkbox { display:flex!important; align-items:center; gap:.5rem; }
+.labware-buttons { display:flex; flex-wrap:wrap; gap:.5rem; margin:.7rem 0; }
+.labware-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:.8rem; }
+.labware-field { margin-bottom:1rem; min-width:0; }
+.labware-field fieldset { min-width:0; border:1px solid var(--color-gray-600,#59666b); border-radius:.3rem; padding:.7rem; }
+.labware-field legend { font-weight:600; padding:0 .4rem; }
+.labware-help { font-size:calc(.875rem + var(--dayhoff-font-offset, 0px)); color:var(--color-gray-400,#b5c3ca); margin:.3rem 0; overflow-wrap:anywhere; }
+.labware-json { padding:.8rem; background:var(--color-gray-900,#12232b); border:1px solid var(--color-gray-700,#34434e); white-space:pre-wrap; overflow-wrap:anywhere; max-height:38rem; overflow:auto; border-radius:.3rem; font-size:calc(.85rem + var(--dayhoff-font-offset, 0px)); }
+.labware-error { color:var(--color-danger,#ff9a94); white-space:pre-wrap; }
+.labware-success { color:var(--color-success,#76d9b9); }
+.labware-catalog { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:.7rem; margin-top:1rem; }
+.labware-catalog article { padding:.7rem; border:1px solid var(--color-gray-700,#34434e); border-radius:.3rem; overflow-wrap:anywhere; }
+.labware-identity { display:grid; grid-template-columns:minmax(7rem,1fr) 2fr; gap:.5rem; overflow-wrap:anywhere; }
+.labware-identity dd { margin:0; }
+.labware-list { padding:0; list-style:none; }
+.labware-list li { padding:.5rem 0; border-bottom:1px solid var(--color-gray-700,#34434e); }
+.labware-array-row { border-left:2px solid #477e8b; padding-left:.7rem; margin:.6rem 0; }
+.labware-form :disabled { opacity:.6; }
+@media (max-width:900px) { .labware-action-layout { grid-template-columns:1fr; } }
+#bulk-labware { margin-bottom:1rem; }
+#bulk-labware summary { cursor:pointer; font-weight:600; }
+#bulk-labware [hidden] { display:none; }
+#bulk-labware fieldset { display:grid; gap:.8rem; align-items:start; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); border:none; padding:0; }
+#bulk-rows { line-height:1.8; overflow-wrap:anywhere; }

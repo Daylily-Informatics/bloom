@@ -5,17 +5,13 @@ from __future__ import annotations
 import json
 import os
 import secrets
-import socket
+import subprocess
 import tempfile
+import tomllib
+from functools import lru_cache
 from pathlib import Path
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover
-    import tomli as tomllib
-
-from functools import lru_cache
-
+from daylily_tapdb.issuance import IssuanceProfile
 from packaging.requirements import Requirement
 
 from bloom_lims.config import (
@@ -38,32 +34,14 @@ INTEGRATION_TEST_FILES = frozenset(
 )
 
 TEST_COGNITO_ENV_DEFAULTS = {
-    "BLOOM_AUTH__COGNITO_USER_POOL_ID": "us-west-2_test-pool",
-    "BLOOM_AUTH__COGNITO_CLIENT_ID": "bloom-test-client",
+    "BLOOM_AUTH__COGNITO_USER_POOL_ID": "us-west-2_testpool",
+    "BLOOM_AUTH__COGNITO_CLIENT_ID": "bloomtestclient",
     "BLOOM_AUTH__COGNITO_DOMAIN": "bloom-test.auth.us-west-2.amazoncognito.com",
     "BLOOM_AUTH__COGNITO_REGION": "us-west-2",
     "BLOOM_AUTH__COGNITO_REDIRECT_URI": f"https://localhost:{DEFAULT_BLOOM_WEB_PORT}/auth/callback",
     "BLOOM_AUTH__COGNITO_LOGOUT_REDIRECT_URI": f"https://localhost:{DEFAULT_BLOOM_WEB_PORT}/",
 }
 
-_BLOOM_TEMPLATE_CONFIG = (
-    Path(__file__).resolve().parents[2]
-    / "config"
-    / "tapdb_templates"
-    / "bloom"
-    / "templates.json"
-)
-_TAPDB_CORE_PREFIX_OWNERSHIP = {
-    "ADT",
-    "EDG",
-    "GSE",
-    "GVR",
-    "MSG",
-    "SYS",
-    "TPX",
-    "XRF",
-}
-_PREFIX_OWNERSHIP_OWNER_FIELD = "".join(("issuer", "_app_code"))
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 PYPROJECT_TOML = PROJECT_ROOT / "pyproject.toml"
 
@@ -73,25 +51,6 @@ def tapdb_config_path_needs_bootstrap(path_value: str | None) -> bool:
     if not str(path_value or "").strip():
         return True
     return not Path(path_value).expanduser().is_file()
-
-
-def _load_bloom_template_prefixes() -> set[str]:
-    try:
-        payload = json.loads(_BLOOM_TEMPLATE_CONFIG.read_text(encoding="utf-8"))
-    except Exception:
-        return set()
-    if isinstance(payload, dict):
-        payload = payload.get("templates", [])
-    if not isinstance(payload, list):
-        return set()
-    prefixes: set[str] = set()
-    for entry in payload:
-        if not isinstance(entry, dict):
-            continue
-        prefix = str(entry.get("instance_prefix") or "").strip().upper()
-        if prefix:
-            prefixes.add(prefix)
-    return prefixes
 
 
 @lru_cache()
@@ -133,49 +92,6 @@ def read_pyproject_pinned_version(package_name: str) -> str:
     return spec.removeprefix("==")
 
 
-def _write_registry_files(base_dir: Path) -> tuple[Path, Path]:
-    domain_registry_path = base_dir / "domain_code_registry.json"
-    prefix_registry_path = base_dir / "prefix_ownership_registry.json"
-    domain_registry_path.write_text(
-        json.dumps(
-            {
-                "version": "0.4.0",
-                "domains": {
-                    "Z": {"name": "localhost"},
-                },
-            },
-            indent=2,
-            sort_keys=True,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-
-    bloom_prefixes = _load_bloom_template_prefixes()
-    ownership = {
-        "Z": {
-            prefix: {_PREFIX_OWNERSHIP_OWNER_FIELD: "bloom"}
-            for prefix in sorted(bloom_prefixes)
-        }
-    }
-    for prefix in sorted(_TAPDB_CORE_PREFIX_OWNERSHIP):
-        ownership["Z"][prefix] = {_PREFIX_OWNERSHIP_OWNER_FIELD: "daylily-tapdb"}
-
-    prefix_registry_path.write_text(
-        json.dumps(
-            {
-                "version": "0.4.0",
-                "ownership": ownership,
-            },
-            indent=2,
-            sort_keys=True,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-    return domain_registry_path, prefix_registry_path
-
-
 def create_temp_tapdb_config(
     *, local_port: str | None = None, user: str | None = None
 ) -> Path:
@@ -189,9 +105,13 @@ def create_temp_tapdb_config(
     runtime_base = Path(tempfile.gettempdir()) / "bloom_tapdb10_tests"
     runtime_base.mkdir(parents=True, exist_ok=True)
     tmp_path = runtime_base / "tapdb-config.yaml"
-    registry_base = runtime_base / "registries"
-    registry_base.mkdir(parents=True, exist_ok=True)
-    domain_registry_path, prefix_registry_path = _write_registry_files(registry_base)
+    # The local profile and both registries refer to the same test-only issuer.
+    registry_base = PROJECT_ROOT / "tests" / "support" / "meridian"
+    profile = IssuanceProfile.from_mapping(
+        json.loads((registry_base / "issuance_profile.json").read_text())
+    )
+    domain_registry_path = registry_base / "domain_code_registry.json"
+    prefix_registry_path = registry_base / "prefix_ownership_registry.json"
     os.environ["TAPDB_DOMAIN_REGISTRY_PATH"] = str(domain_registry_path)
     os.environ["TAPDB_PREFIX_OWNERSHIP_REGISTRY_PATH"] = str(prefix_registry_path)
     os.environ["BLOOM_TAPDB__DOMAIN_REGISTRY_PATH"] = str(domain_registry_path)
@@ -203,6 +123,8 @@ def create_temp_tapdb_config(
             [
                 "meta:",
                 "  config_version: 4",
+                f"  issuance_profile: {json.dumps(profile.to_dict())}",
+                "  governance_authorization: {deployment_environment: test}",
                 "  client_id: bloom",
                 "  database_name: bloom",
                 "  owner_repo_name: bloom",
@@ -210,6 +132,7 @@ def create_temp_tapdb_config(
                 f"  prefix_ownership_registry_path: {prefix_registry_path}",
                 "target:",
                 "  engine_type: local",
+                "  execution: {processes: 1, workers: 4, total_pool_size: 4}",
                 "  host: localhost",
                 f'  port: "{resolved_port}"',
                 f'  ui_port: "{DEFAULT_BLOOM_WEB_PORT}"',
@@ -224,9 +147,9 @@ def create_temp_tapdb_config(
                 '  database: "tapdb_bloom_dev_10_1"',
                 '  schema_name: "tapdb_bloom_tests_dev"',
                 '  domain_code: "Z"',
-                '  cognito_user_pool_id: "us-west-2_test-pool"',
-                '  audit_log_euid_prefix: "BGX"',
-                '  support_email: "support@dyly.bio"',
+                '  cognito_user_pool_id: "us-west-2_testpool"',
+                '  support_email: "support@lab.example.invalid"',
+                "admin: {db_pool_size: 4, db_max_overflow: 0}",
                 "safety:",
                 "  safety_tier: local",
                 "  destructive_operations: confirm_required",
@@ -244,7 +167,7 @@ def create_temp_bloom_config(*, tapdb_config_path: Path) -> Path:
     deployment = str(
         os.environ.get("BLOOM_DEPLOYMENT_CODE")
         or os.environ.get("DEPLOYMENT_CODE")
-        or os.environ.get("LSMC_DEPLOYMENT_CODE")
+        or os.environ.get("DAYLILY_DEPLOYMENT_CODE")
         or "bloom-tests"
     ).strip()
     config_dir = Path(tempfile.gettempdir()) / f"bloom_config_{secrets.token_hex(8)}"
@@ -258,7 +181,7 @@ def create_temp_bloom_config(*, tapdb_config_path: Path) -> Path:
         "\n".join(
             [
                 "aws:",
-                "  profile: lsmc",
+                "  profile: bloom-ci",
                 "  region: us-west-2",
                 "environment: testing",
                 "tapdb:",
@@ -275,11 +198,16 @@ def create_temp_bloom_config(*, tapdb_config_path: Path) -> Path:
                 f"  local_pg_port: {DEFAULT_BLOOM_TAPDB_LOCAL_PG_PORT}",
                 "storage:",
                 f"  upload_dir: {upload_dir}",
+                "network:",
+                "  approved_domain_suffixes: [services.example.invalid]",
                 "auth:",
                 "  mode: cognito",
+                "  cognito_allowed_domains: [staff.example.invalid, services.example.invalid]",
+                "  access_admin_domain: staff.example.invalid",
+                f"  cognito_transaction_db: {config_path.with_name('pending-login.sqlite')}",
                 "  jwt_secret: test-bloom-session-secret-explicit",
-                "  cognito_user_pool_id: us-west-2_test-pool",
-                "  cognito_client_id: bloom-test-client",
+                "  cognito_user_pool_id: us-west-2_testpool",
+                "  cognito_client_id: bloomtestclient",
                 "  cognito_region: us-west-2",
                 "  cognito_domain: bloom-test.auth.us-west-2.amazoncognito.com",
                 f"  cognito_redirect_uri: https://localhost:{DEFAULT_BLOOM_WEB_PORT}/auth/callback",
@@ -300,12 +228,12 @@ def ensure_test_runtime_environment() -> Path:
     deployment = (
         os.environ.get("BLOOM_DEPLOYMENT_CODE")
         or os.environ.get("DEPLOYMENT_CODE")
-        or os.environ.get("LSMC_DEPLOYMENT_CODE")
+        or os.environ.get("DAYLILY_DEPLOYMENT_CODE")
         or "bloom-tests"
     )
     os.environ["BLOOM_DEPLOYMENT_CODE"] = deployment
     os.environ["DEPLOYMENT_CODE"] = deployment
-    os.environ["LSMC_DEPLOYMENT_CODE"] = deployment
+    os.environ["DAYLILY_DEPLOYMENT_CODE"] = deployment
     os.environ["MERIDIAN_ENVIRONMENT"] = "production"
     os.environ["MERIDIAN_SANDBOX_PREFIX"] = ""
     os.environ["MERIDIAN_DOMAIN_CODE"] = "Z"
@@ -351,57 +279,17 @@ def selected_items_need_local_tapdb(items: list[object]) -> bool:
     return False
 
 
-def tapdb_local_available(*, env_name: str = "dev") -> bool:
-    """Return True when the configured local TapDB Postgres endpoint accepts TCP connections."""
+def ensure_local_tapdb_ready() -> None:
+    """Prepare the fixture's configured local target through the published CLI."""
     ensure_test_runtime_environment()
-
-    from bloom_lims.config import get_tapdb_db_config
-
-    config = get_tapdb_db_config(env_name=env_name)
-    host = str(config.get("host") or "localhost").strip()
-    port = int(
-        config.get("port")
-        or os.environ.get("BLOOM_TAPDB__LOCAL_PG_PORT")
-        or DEFAULT_BLOOM_TAPDB_LOCAL_PG_PORT
-    )
-
-    try:
-        with socket.create_connection((host, port), timeout=1):
-            return True
-    except OSError:
-        return False
-
-
-def ensure_local_tapdb_ready(*, env_name: str = "dev") -> bool:
-    """Bootstrap local TapDB via the Bloom CLI when DB-backed integration suites need it."""
-    ensure_test_runtime_environment()
-    from bloom_lims.cli import db as db_commands
-
-    was_available = tapdb_local_available(env_name=env_name)
-    try:
-        db_commands.db_build(force=False, target="local")
-    except SystemExit as exc:
-        raise RuntimeError(
-            f"`bloom db build --target local` exited with status {exc.code}"
-        ) from exc
-    except Exception as exc:
-        raise RuntimeError(f"`bloom db build --target local` failed: {exc}") from exc
-
-    if not tapdb_local_available(env_name=env_name):
-        raise RuntimeError(
-            "Local TapDB is still unavailable after `bloom db build --target local`. "
-            "Fix the runtime and retry `source ./activate <deploy-name> && bloom db build --target local`."
-        )
-
-    from bloom_lims.cli import db as db_commands
-
-    try:
-        db_commands.db_refresh_templates()
-    except SystemExit as exc:
-        raise RuntimeError(
-            f"`bloom db refresh-templates` exited with status {exc.code}"
-        ) from exc
-    except Exception as exc:
-        raise RuntimeError(f"`bloom db refresh-templates` failed: {exc}") from exc
-
-    return not was_available
+    attribution = os.environ["BLOOM_TEST_ATTRIBUTION"]
+    receipt = Path(os.environ["BLOOM_CONFIG_PATH"]).with_name("runtime-binding.json")
+    command = ["bloom", "--attribution", attribution, "db"]
+    # db build includes native role bootstrap, schema apply and template seed.
+    # Bind the exact same target with its own native plan receipt.
+    for args in (
+        ["build", "--target", "local"],
+        ["bind-runtime", "--receipt", str(receipt)],
+        ["bind-runtime", "--receipt", str(receipt), "--apply"],
+    ):
+        subprocess.run([*command, *args, "--skip-conda-env-check"], check=True)

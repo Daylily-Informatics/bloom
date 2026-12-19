@@ -1,0 +1,22 @@
+{
+  "contract": "daylily.local-jdm-manifest/v1",
+  "models": [
+    {
+      "rule_pin": {
+        "rule_key": "daylily.pool-index-uniqueness",
+        "release": "0.1.0",
+        "profile_revision": "daylily.sequencing-demux-identities/1"
+      },
+      "jdm_sha256": "8cdbf23ccb66175cf6f51c6e28a14335e8a1fd6a34bff62d5ef9b3a761e5fa1a",
+      "zen_engine_version": "2.1.7",
+      "authoring_state": "draft",
+      "review_status": "pending",
+      "approval_source": "Bloom server registry, per scope and native Dewey file revision",
+      "test_status": "examples specified; evaluation not run",
+      "superseded_draft_sha256s": [
+        "40e34faee98c73faf54402bd4b6b69ba5771bc7d204eb7ec55d516c0ef9fae6d",
+        "bc7b760e007f4851d91d4f148699dbaaa764f6e6b313d354d43b2fbc7f78e6ec"
+      ]
+    }
+  ]
+}

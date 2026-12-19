@@ -1,356 +1,161 @@
-# Bloom Lab Actions
+# Bloom lab actions
 
-All `<persisted-...-euid>` placeholders below must be replaced with actual identifiers returned by the owning service. They are not executable example identities. Existing records must keep their stored EUIDs.
+`/lab-actions` is the browser form for the published
+`/api/v1/lab-actions/labware` operations. The page obtains request fields from
+OpenAPI and template choices from the persisted deployment catalog. Browser and
+integration callers execute the same native operations. There is no separate
+GUI action/workflow engine or spreadsheet executor.
 
-## Overview
+Use only identifiers returned by an owning service. Placeholders such as
+`<persisted-holder-euid>` in this document are explanatory, not example records.
+The versioned catalog and relationship contract are described in
+[Labware model and API](labware-api.md).
 
-Bloom lab actions are a temporary, Bloom-owned operator layer for moving real lab materials through a small number of common wet-lab setup flows:
+## Operation envelope
 
-1. Incoming biospecimen tubes to an extraction plate.
-2. Extraction plate wells to a sequencing-library plate.
-3. Sequencing libraries to a sequencing-library pool tube.
-4. Pool tube plus instrument/run metadata to a sequencing run set.
+Each bench request supplies:
 
-The implementation is intentionally narrow. It uses existing TapDB generic instances, Bloom templates, and lineage records. It does not revive queue or beta-lab workflow-driving behavior, does not add database tables, and does not attempt to schedule or execute work.
+- `operation_key`: a caller-generated request identity, not an EUID;
+- `operation`: a readable operation label for native attribution and replay;
+- optional `workset_euid`: an existing workset receiving newly created top-level objects.
 
-The GUI route is `/lab-actions`. The API route family is `/api/v1/lab-actions/*`.
+Native command identity and its receipt are committed with the operation.
+Repeating the exact command with its original key returns the recorded result;
+reusing that key for a different command conflicts. The GUI shows the submitted
+request and returned receipt. Choose **New operation** for a different action.
+Do not interpret equal timestamps as a shared operation or substitute node
+modification times for edge history.
 
-## Current Template Matrix
-
-The current flow uses the released Bloom template pack, including the generic run-set template.
-
-| Purpose | Semantic template path | Instance prefix | Notes |
-|---|---|---:|---|
-| Generic run/set object | `set/run-set/generic/1.01` | `BGS` | Released template. Seeded as `category=set`, `type=run-set`, `subtype=generic`, `version=1.01`. Holds named sets, run metadata, members, external members, status, and arbitrary metadata. |
-| Extraction plate | `container/plate/fixed-plate-96/1.0` | `BCP` | Existing recursive 96-well plate template. Creates linked well containers. |
-| Sequencing-library plate | `container/plate/sequencing-library-plate-96/1.0` | `BCP` | Existing recursive 96-well plate template. Creates linked well containers. |
-| Plate well | `container/well/fixed-plate-well/1.0` | `BCW` | Created by recursive plate templates. |
-| Pool tube | `container/tube/tube-generic-10ml/1.0` | `BCT` | Existing generic tube template. More specific pool-tube templates can be added later if needed. |
-| Incoming specimen contents | `material/specimen/{blood-whole,buccal-swab,saliva}/1.0` | `BNB`, `BNS`, `BNA` | Existing whole-blood, buccal-swab, and saliva specimen templates. Incoming tubes must already hold one material object unless the caller creates/fills the tube first. |
-| Extraction well gDNA | `material/sample/gdna/1.0` | `BNG` | Created during extraction mapping. |
-| Sequencing-library content | `material/sample/sequencing-library/1.0` | `BNQ` | Created during library plate mapping. |
-| Sequencing-library pool content | `material/pool/sequencing-library/1.0` | `BNP` | Created when filling the pool tube. |
-| Sequencing index reagent | `material/reagent/sequencing-index/1.0` | `BNX` | Optional; callers may also store an index barcode string directly. |
-| gDNA quant data | `data/quantification/gdna/1.0` | `BDQ` | Optional per-well extraction output data. |
-
-No additional templates are required for the current implementation. The seed file stores semantic identity in `category`, `type`, `subtype` and `version`; `instance_prefix` is a separate issuance field. Existing historical prefix/template differences do not authorize regenerating EUIDs or rewriting template semantics. If production operators need separate EUID prefixes or stricter metadata for pool tubes, flowcells, reagent sets, or run kits, add those templates as a separate versioned template-pack change and update this matrix before production rollout.
-
-## Lineage Contract
-
-Lab actions write explicit Bloom lineage records. The key relationship names are:
-
-| Relationship | Source | Target | Meaning |
-|---|---|---|---|
-| `contains` | Plate | Well container | Recursive plate template child containment. |
-| `HOLDS_MATERIAL` | Container | Content/material | Container currently holds the material. |
-| `DERIVED_FROM` | Parent content/material | Child content/material | New material was derived from the source material. |
-| `extraction_source_container` | Incoming tube | Extraction well | Tube was assigned to this extraction well. |
-| `library_source_well` | Extraction well | Library well | Source well mapped to destination library well. |
-| `uses_index` | Library content | Index reagent | Library uses this sequencing index reagent. |
-| `pooled_from_container` | Source container | Pool tube | Pool tube was filled from this source container. |
-| `run_set_member` | Run set | Member EUID | Member belongs to the run set. |
-| `run_uses_pool` | Sequencing run set | Pool tube/content | Run set uses this sequencing pool. |
-| `run_uses_instrument` | Sequencing run set | Instrument EUID | Run set uses this sequencer/instrument. |
-| `run_uses_reagent` | Sequencing run set | Reagent EUID | Run set uses this reagent. |
-
-`HOLDS_MATERIAL` and `DERIVED_FROM` also carry Bloom v0 edge metadata through the existing lineage metadata mechanism.
-
-Run-set membership has one authoritative `run_set_member` edge from the set to
-the member. Reverse navigation reads the same edge through its child endpoint;
-it must not create an `associated_set` edge back to the set. Reciprocal persisted
-edges create a cycle and violate the native DAG contract. Historical reverse
-edges require an explicitly approved, audited owner-service repair; deploying
-this writer change does not modify existing lineage.
-
-## API Workflows
-
-All GUI actions are API-backed. The GUI should remain a convenience wrapper, not a separate behavior surface.
-
-### 1. Extraction Plate
-
-Auto mode assigns 1-95 tube EUIDs in row-major well order, starting at `A1`.
-
-```bash
-curl -sS -X POST "$BLOOM_URL/api/v1/lab-actions/extraction-plates" \
-  -H "Authorization: Bearer $BLOOM_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "mode": "auto",
-    "tube_euids": ["<persisted-bct-example1-euid>", "<persisted-bct-example2-euid>"],
-    "plate_name": "extraction plate",
-    "create_run_set": true
-  }'
-```
-
-Directed mode lets the caller specify destination wells. It can create a new plate or fill an existing plate:
+For example, this is the request shape for an empty generic tube:
 
 ```json
 {
-  "mode": "directed",
-  "plate_euid": "<persisted-bcp-existing-euid>",
-  "assignments": [
-    {"tube_euid": "<persisted-bct-example1-euid>", "row": "A", "col": 1},
-    {"tube_euid": "<persisted-bct-example2-euid>", "row": "B", "col": 1}
-  ]
+  "operation_key": "example:create-empty-tube:request-1",
+  "operation": "Create collection tube",
+  "tube_template_code": "container/tube/generic/2.1",
+  "name": "Operator-supplied tube name",
+  "content": null,
+  "tube_written_details": {},
+  "identifiers": [],
+  "references": []
 }
 ```
 
-The action creates gDNA content in each destination well, links the tube to the well, and links the incoming tube content to the new gDNA content.
+Submit it to `POST /api/v1/lab-actions/labware/collection-tubes` with an authorized
+native tenant identity. A request shape is not an executed demonstration.
 
-### 2. Extraction QC Plate
+## Forms and endpoints
 
-Extraction QC fills a new or existing QC plate from an extraction plate. If assignments are omitted, Bloom uses every filled source well from the source extraction plate in row-major order. Explicit assignments can name source wells, destination QC wells, result/status, and structured QC data.
+All POST paths in this table are relative to `/api/v1/lab-actions/labware`.
 
-```bash
-curl -sS -X POST "$BLOOM_URL/api/v1/lab-actions/extraction-qc-plates" \
-  -H "Authorization: Bearer $BLOOM_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "source_plate_euid": "<persisted-bcp-extraction-euid>",
-    "qc_plate_name": "extraction QC plate",
-    "assignments": [
-      {
-        "source_well_euid": "<persisted-bcw-sourcea1-euid>",
-        "qc_row": "A",
-        "qc_col": 1,
-        "result": "pass",
-        "status": "recorded",
-        "data": {"concentration_ng_ul": 43.2, "a260_280": 1.83}
-      }
-    ],
-    "create_run_set": true
-  }'
+| Form | Path | Result |
+| --- | --- | --- |
+| Create collection tube | `/collection-tubes` | Generic or Mawi tube, optional initial specimen portion, physical identifiers and explicit owner references. |
+| Create labware/equipment | `/objects` | Typed tube, plate, rack, flowcell or sequencer; native recursive creation supplies permanent positions. |
+| Fill an empty holder | `/materials` | New portion and its one direct owning-holder relationship. |
+| Transfer/extract/prepare/pool | `/transfers` | New destination portion plus biological input and source-container provenance. |
+| Place or move tube | `/placements` | New slot placement, closing the old association in the same native operation. |
+| Record QC | `/qc-results` | Typed result connected to the measured well and portion. |
+| Associate reagent index/barcode | `/index-associations` | Reagent well → library well and reagent portion → library portion in native storage. |
+| Register sequencing run | `/runs` | Typed run related to its actual pool, flowcell and sequencing instrument. |
+| Create workset | `/objects` | Typed organizational workset from the selected workset template. |
+| Add workset members | `/workset-members` | Native workset membership edges. |
+| Attach external reference | `/external-references` | Canonical typed external identity plus an attributed source assertion. |
+| Correct properties/status | `/properties` | Revision-guarded property/name/status changes and an explicit correction reason. |
+
+The integration-oriented `/observed-runs` API separately registers actual
+sequencing dataset observations; it does not infer pool or specimen ancestry.
+Its contract is documented in [Observed sequencing datasets](labware-api.md#observed-sequencing-datasets).
+
+## Working through the material graph
+
+1. Create the selected workset and physical labware through the catalog. Fixed
+   plate wells and rack slots are factory-created objects, including empty
+   positions. An unassigned rack has one permanent multiple-occupant slot.
+2. Create collection tubes with initial material, or fill a previously empty
+   holder. Each portion has one direct lifetime owner. Patient-identifying
+   writing/transcription stays in the authorized tube properties; physical
+   identifiers and cross-service assertions use their native reference objects.
+3. Resolve plate/rack positions through the dashboard or
+   `GET /api/v1/labware/positions/{parent_euid}?row=B&column=01`. An unassigned
+   rack lookup omits both coordinates. Query `/labware/occupants/{euid}` to get
+   its occupant collection and supporting edge identities.
+4. Transfer or extract material by naming source holder EUIDs, the destination
+   holder and the exact material template. A transfer creates a new portion.
+   Moving a whole tube between racks preserves tube and portion EUIDs; supply
+   the current placement edge, or explicit null for an unracked tube.
+5. Attach QC to each measured well. `measurement` requires the exact `assay`
+   and `outcome` (`pass` or `fail`), and allows additional values and units.
+   When a portion declares a transfer QC assay, the native transfer operation
+   requires its unambiguous passing result. The GUI does not bypass this gate.
+6. Create separate ILMN and ONT preparation plates and transfer into their
+   wells. Fill distinct reagent wells with typed index/barcode portions, then
+   associate each reagent well with its library well. ILMN reagent properties
+   contain `sequencing_index.i7_id`, `i7_sequence`, `i5_id` and `i5_sequence`;
+   ONT reagent properties contain `barcode_id` and `barcode_sequence` in the
+   same namespace. Actual reagent identities remain authoritative.
+7. Create a pool tube for each platform and use a pooling transfer from that
+   platform's contributing library holders. Native lineage retains every input
+   portion and source holder. Register its run with a typed matching flowcell
+   and sequencing instrument.
+8. Read `/api/v1/labware/pools/{pool_euid}/manifest?format=json`, `csv` or `tsv`
+   for a traceable manifest. Missing or ambiguous relationships are reported.
+   These exports do not claim instrument-ready submission or execution.
+
+```mermaid
+flowchart RL
+    Library[Library portion] -->|derived from| DNA[gDNA portion]
+    DNA -->|derived from| Specimen[Specimen portion]
+    Library -->|held in| LibraryWell[Library well]
+    DNA -->|held in| ExtractionWell[Extraction well]
+    LibraryWell -->|transfer provenance| ExtractionWell
+    Library -->|indexed with| Reagent[Reagent portion]
+    LibraryWell -->|index source| ReagentWell[Reagent well]
+    Pool[Pool portion] -->|derived from| Library
+    Run[Sequencing run] -->|run pool| Pool
+    Run -->|run flowcell| Flowcell[Flowcell]
+    Run -->|run sequencer| Instrument[Sequencing instrument]
 ```
 
-The action creates `data/operation/extraction-qc/1.0/` records, links source well/content to QC well/data, and rejects requests above the 96-well plate capacity.
+The arrows above follow the child → parent provenance convention used by both
+viewers. Native parent/child columns retain their own declared orientation.
+Workset membership is organizational, not biological or physical containment.
 
-### 3. Sequencing-Library Plate
+## Corrections and references
 
-`plate_1_to_1` mode maps every filled extraction well to the same position on a new sequencing-library plate.
+Property correction requires `expected_revision` from an authorized native
+object read and a nonempty `correction_reason`. `clear_paths` removes explicitly
+named properties. Fixed geometry, capacity, platform and ownership are not
+editable metadata shortcuts. Use their owning operation or native correction
+process where supported; do not rewrite copied EUIDs to move relationships.
 
-```bash
-curl -sS -X POST "$BLOOM_URL/api/v1/lab-actions/seq-library-plates" \
-  -H "Authorization: Bearer $BLOOM_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "mode": "plate_1_to_1",
-    "source_plate_euid": "<persisted-bcp-extraction-euid>",
-    "plate_name": "seq library plate"
-  }'
-```
+An external reference supplies the owning `service_id`, actual `target_euid`,
+explicit `target_tenant_id` (or null only for a global identity), object kind,
+relationship type, assertion authority and source evidence. The native reference
+and assertion edge are authoritative. The GUI does not discover or invent a
+remote owner from an EUID string.
 
-Directed mode accepts explicit input wells and output wells. Optional fields include `index_barcode`, `index_euid`, and arbitrary per-well `data`.
+## Printing labels
 
-### 4. Sequencing-Library Pool Tube
+Open **Lab actions → Submit a label request** and read the provider message.
+Check the **Operation result** for the actual outcome. See [Label requests](../bloom_lims/docs/printer_config.md)
+for the provider modes and [the API contract](apis.md#printing) for request fields.
 
-Pools accept input tube EUIDs, well EUIDs, content EUIDs, or existing pool EUIDs. The action creates or fills a pool tube and creates sequencing-library pool content.
+## Retired wet-lab interfaces
 
-```bash
-curl -sS -X POST "$BLOOM_URL/api/v1/lab-actions/seq-library-pools" \
-  -H "Authorization: Bearer $BLOOM_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "input_euids": ["<persisted-bnq-lib1-euid>", "<persisted-bnq-lib2-euid>"],
-    "platform": "ILMN",
-    "pool_name": "seq library"
-  }'
-```
+The old extraction/QC/library batch wizard and its prefix-specific v1 template
+matrix are retired from the fresh application. The following routes are not
+mounted and have no compatibility aliases:
 
-Supported platform metadata values are `ILMN`, `ONT`, `Ultima`, `PacBio`, and `CompleteGenomics`.
+- `/api/v1/lab-actions/extraction-plates`, `/extraction-qc-plates`,
+  `/seq-library-plates`, `/seq-library-pools` and `/seq-runs` under that family;
+- `/api/v1/lab-actions/sets`, its member helpers and the generic run-set model;
+- `/api/v1/lab-actions/plate-well-data`, `/spreadsheet-import`, `/print-euids`,
+  legacy plate mapping CSV and run-set sample-sheet helpers.
 
-### 5. Generic Lab Sets
-
-Sets use the `set/run-set/generic/1.01` template for lightweight batch/run grouping. They can hold Bloom EUID members, external EUID/string members, operator/instrument/reagent metadata, status, and arbitrary metadata. Set membership is modeled with lineage and stored properties; it does not drive queues or execution.
-
-```bash
-curl -sS -X POST "$BLOOM_URL/api/v1/lab-actions/sets" \
-  -H "Authorization: Bearer $BLOOM_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "extraction reagent set",
-    "description": "Reagents, machine, and operator for extraction batch",
-    "members": ["<persisted-beq-instrument-euid>"],
-    "external_members": ["lot:REAGENT-2026-06-18"],
-    "operator": "operator@example.com",
-    "status": "created",
-    "metadata": {"bench": "SSF"}
-  }'
-```
-
-Members can be appended later:
-
-```bash
-curl -sS -X POST "$BLOOM_URL/api/v1/lab-actions/sets/<persisted-bgs-set-euid>/members" \
-  -H "Authorization: Bearer $BLOOM_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"members": ["<persisted-bct-tube-euid>"], "external_members": ["vendor-kit:123"]}'
-```
-
-### 6. Plate-Well Associated Data
-
-Per-well data can be attached to a well or the well content. This is intentionally generic so operators can capture QC, quantification, or other measurements without introducing a new workflow engine.
-
-```bash
-curl -sS -X POST "$BLOOM_URL/api/v1/lab-actions/plate-well-data" \
-  -H "Authorization: Bearer $BLOOM_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "plate_euid": "<persisted-bcp-extraction-euid>",
-    "records": [
-      {
-        "row": "A",
-        "col": 1,
-        "data_template_code": "data/quantification/gdna/1.0/",
-        "name": "A1 gDNA quant",
-        "target": "content",
-        "data": {"concentration_ng_ul": 43.2}
-      }
-    ]
-  }'
-```
-
-### 7. Sequencing Run Set
-
-Sequencing run setup creates a `set/run-set/generic/1.01` object with pool, operator, instrument, reagent, flowcell, status, and platform metadata.
-
-```bash
-curl -sS -X POST "$BLOOM_URL/api/v1/lab-actions/seq-runs" \
-  -H "Authorization: Bearer $BLOOM_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "pool_tube_euid": "<persisted-bct-pool-euid>",
-    "pool_content_euid": "<persisted-bnp-poolcontent-euid>",
-    "platform": "ILMN",
-    "operator": "operator@example.com",
-    "instrument_euid": "<persisted-beq-sequencer-euid>",
-    "flowcell_barcode": "FLOWCELL123",
-    "status": "created"
-  }'
-```
-
-Status values are `created`, `running`, `abandoned`, `complete`, and `error`.
-
-### Sample Sheet Download
-
-ILMN sample-sheet download is implemented:
-
-```bash
-curl -sS "$BLOOM_URL/api/v1/lab-actions/seq-runs/<persisted-bgs-runset-euid>/samplesheet" \
-  -H "Authorization: Bearer $BLOOM_TOKEN" \
-  -o SampleSheet.csv
-```
-
-The sample sheet includes the run-set EUID and library mappings so OWY can walk back through:
-
-`run set -> pool -> library content -> gDNA content -> incoming specimen content`
-
-Non-ILMN sample-sheet downloads fail explicitly until concrete file formats are specified. There is no fallback manifest.
-
-### Spreadsheet Uploads
-
-Spreadsheet uploads are available at:
-
-```bash
-curl -sS -X POST "$BLOOM_URL/api/v1/lab-actions/spreadsheet-import?dry_run=true" \
-  -H "Authorization: Bearer $BLOOM_TOKEN" \
-  -F "file=@lab-actions.xlsx"
-```
-
-Use `dry_run=false` to execute supported sheets after previewing the parsed operations. The parser accepts `.xlsx` and `.csv`; other extensions fail explicitly. The parser normalizes common operator header typos such as `Continer`, `Conteiner`, and `Templae`.
-
-Executable sheet names:
-
-| Sheet | Purpose | Key columns |
-|---|---|---|
-| `Extraction Plate` | Create or fill extraction plate from incoming tubes. | `tube_euid`, `row`, `col`, `plate_euid`, `plate_name`, `run_set_name`, `print_labels` |
-| `Extraction QC` | Fill extraction QC plate from extraction wells. | `source_plate_euid`, `source_well_euid`, `source_row`, `source_col`, `qc_plate_euid`, `qc_plate_name`, `qc_row`, `qc_col`, `result`, `status`, `data` |
-| `Seq Library Plate` | Create library plate from extraction wells. | `source_plate_euid`, `source_well_euid`, `source_row`, `source_col`, `output_row`, `output_col`, `index_barcode`, `index_euid`, `data` |
-| `Seq Pool` | Create/fill pool tube from wells, tubes, contents, or pools. | `input_euids`, `pool_tube_euid`, `pool_name`, `pool_content_name`, `platform`, `run_set_name`, `print_labels` |
-| `Seq Run Set` | Create sequencing run set from a pool and run metadata. | `pool_tube_euid`, `pool_content_euid`, `platform`, `operator`, `instrument_euid`, `flowcell_barcode`, `reagent_euids`, `status`, `metadata` |
-| `Sets` | Create generic sets. | `name`, `description`, `members`, `external_members`, `operator`, `instrument`, `reagents`, `machine`, `flowcell_barcode`, `status`, `metadata` |
-| `Plate Well Data` | Attach data records to wells or contents. | `plate_euid`, `well_euid`, `row`, `col`, `target`, `data_template_code`, `name`, `data` |
-
-The example workbook family with `Bulk Create`, `Transfer`, and `Annotation` sheets is parsed and previewed as container-interaction evidence. Those sheets are not blindly executed because they can describe broad generic operations; executable lab-action sheets use the specific names above.
-
-### Plate Mapping CSV
-
-Any plate-like container can export a one-degree mapping CSV:
-
-```bash
-curl -sS "$BLOOM_URL/api/v1/lab-actions/plates/<persisted-bcp-plate-euid>/mapping.csv" \
-  -H "Authorization: Bearer $BLOOM_TOKEN" \
-  -o plate_mapping.csv
-```
-
-Columns:
-
-- `tube_euid`
-- `plate_euid`
-- `well_euid`
-- `well_row`
-- `well_col`
-- `well_content_euid`
-- `parent_content_euid`
-- `one_degree_parent_euids`
-- `one_degree_child_euids`
-
-### EUID Barcode Printing
-
-Printing goes through Zebra Day. Tests mock this integration; real printer output requires explicit operator approval.
-
-```bash
-curl -sS -X POST "$BLOOM_URL/api/v1/lab-actions/print-euids" \
-  -H "Authorization: Bearer $BLOOM_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "euids": ["<persisted-bcp-plate-euid>", "<persisted-bct-pool-euid>"],
-    "lab": "SSF",
-    "printer_id": "printer-id",
-    "label_zpl_style": "euid",
-    "copies": 1
-  }'
-```
-
-## Object Create Count
-
-Both object-creation APIs support `count` for creating multiple sibling objects from the same non-recursive, non-singleton template.
-
-Recursive templates, such as 96-well plates, reject `count > 1` because a single plate already expands into many child objects. Create recursive containers one at a time.
-
-## GUI Flow
-
-Open `/lab-actions`.
-
-The wizard has these panels:
-
-1. Extraction Plate.
-2. Extraction QC Plate.
-3. Sequencing-Library Plate.
-4. Sequencing Pool Tube.
-5. Sequencing Run Set.
-6. EUID Barcode Printing.
-7. Generic Set Management.
-8. Plate-Well Data.
-9. Spreadsheet Upload.
-
-Successful actions populate downstream fields where possible, for example extraction plate EUID into the QC and library plate steps and pool tube/content EUIDs into the run-set step.
-
-## Release and production changes
-
-Use the [working-branch release policy](how-tos.md#publish-a-documentation-release). Documentation changes need no tests, image build, Dayhoff pin update or redeploy. Runtime changes require an explicitly scoped selected-service deployment; do not trigger a full stack deployment or double-release Dayhoff for every edit.
-
-Existing loaded template semantics remain immutable. `set/run-set/generic/1.01` is already part of the released template pack; changing its properties requires a new version. Add required new definitions through an authorized native operation without overwriting historical bindings. Do not run `refresh-templates` against production as a routine release step.
-
-No tests run by default. If the user explicitly requests a specific test scope twice, use the corresponding existing cases; this document does not authorize a suite. Normal deployment acceptance is the requested running service and actual user flow. Real printer jobs or production material creation require explicit scope; do not create lab objects merely to publish documentation.
-
-## Historical Implementation Evidence
-
-The original lab-action implementation ledger is:
-
-`docs/plans/20260618T000000Z_bloom_lab_action_flow_ledger.md`
-
-Local screenshot evidence from the implementation pass:
-
-`output/playwright/bloom_lab_actions/lab_actions_wizard_local.png`
-
-The screenshot is historical local evidence, not current production proof. The accepted Bloom 10 migration and subsequent release boundaries are recorded in [the completed migration ledger](plans/20260911T150553Z_bloom_tapdb_10_1_migration_ledger.md). No new browser run or deployment is required for this documentation update.
+The fresh APIs record individual native operations using the new catalog;
+traceable pool manifests and the dedicated printing router provide their
+current capabilities. CSV/XLSX action import and instrument-ready sample-sheet
+submission are not current GUI features. Retiring source templates/UI does not
+rewrite any old deployment's records. Historical ledgers and release notes keep
+their original evidence and should not be read as current endpoint lists.

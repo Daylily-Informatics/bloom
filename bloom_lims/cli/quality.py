@@ -14,7 +14,11 @@ from pathlib import Path
 
 import typer
 
-from bloom_lims.cli._registry_v2 import EXEMPT_LONG_RUNNING, register_group_commands
+from bloom_lims.cli._registry import (
+    EXEMPT_LONG_RUNNING,
+    FORWARD_ARGS,
+    register_group_commands,
+)
 
 quality_app = typer.Typer(
     help="Code-quality and validation commands", no_args_is_help=True
@@ -75,7 +79,7 @@ def register(registry: CommandRegistry, spec: CliSpec) -> None:
         "Code-quality commands.",
         [
             ("check", check, EXEMPT_LONG_RUNNING),
-            ("ruff", ruff, EXEMPT_LONG_RUNNING),
-            ("bandit", bandit, EXEMPT_LONG_RUNNING),
+            ("ruff", ruff, FORWARD_ARGS),
+            ("bandit", bandit, FORWARD_ARGS),
         ],
     )

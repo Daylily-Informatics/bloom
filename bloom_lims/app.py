@@ -21,7 +21,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from bloom_lims import __version__
 from bloom_lims.api import RateLimitMiddleware, api_v1_router
-from bloom_lims.config import atlas_webhook_secret_warning, get_settings
+from bloom_lims.config import get_settings
 from bloom_lims.domain_access import (
     build_allowed_origin_regex,
     build_trusted_hosts,
@@ -82,7 +82,7 @@ def _access_log_payload(
 
 def _emit_access_log(payload: dict[str, object], *, level: int = logging.INFO) -> None:
     message = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-    logging.getLogger("lsmc.access").log(
+    logging.getLogger("daylily.access").log(
         level,
         message,
         extra=payload,
@@ -92,20 +92,7 @@ def _emit_access_log(payload: dict[str, object], *, level: int = logging.INFO) -
 
 
 def _validate_required_config(settings) -> None:
-    """Fail hard at startup if critical configuration is missing.
-
-    Bypass with BLOOM_SKIP_STARTUP_VALIDATION=1 (tests only).
-    """
-    if os.environ.get("BLOOM_SKIP_STARTUP_VALIDATION", "").strip() in (
-        "1",
-        "true",
-        "yes",
-    ):
-        logging.getLogger(__name__).warning(
-            "Startup config validation skipped (BLOOM_SKIP_STARTUP_VALIDATION)"
-        )
-        return
-
+    """Require the selected deployment configuration before serving requests."""
     errors: list[str] = []
 
     # TapDB config must be resolvable
@@ -118,14 +105,27 @@ def _validate_required_config(settings) -> None:
 
     # Cognito auth must be configured
     auth = settings.auth
-    if not auth.cognito_user_pool_id:
-        errors.append("auth.cognito_user_pool_id is empty")
-    if not auth.cognito_client_id:
-        errors.append("auth.cognito_client_id is empty")
-    if not auth.cognito_domain:
-        errors.append("auth.cognito_domain is empty")
-    if not auth.cognito_redirect_uri:
-        errors.append("auth.cognito_redirect_uri is empty")
+    if not auth.cognito_allowed_domains:
+        errors.append("auth.cognito_allowed_domains must list the workforce domains")
+    if auth.access_admin_domain not in auth.cognito_allowed_domains:
+        errors.append(
+            "auth.access_admin_domain must identify an approved workforce domain"
+        )
+    if settings.is_production and not (
+        settings.network.allowed_hosts or settings.network.approved_domain_suffixes
+    ):
+        errors.append(
+            "Configure network.allowed_hosts or network.approved_domain_suffixes"
+        )
+    if auth.mode == "cognito":
+        if not auth.cognito_user_pool_id:
+            errors.append("auth.cognito_user_pool_id is empty")
+        if not auth.cognito_client_id:
+            errors.append("auth.cognito_client_id is empty")
+        if not auth.cognito_domain:
+            errors.append("auth.cognito_domain is empty")
+        if not auth.cognito_redirect_uri:
+            errors.append("auth.cognito_redirect_uri is empty")
 
     if errors:
         msg = "BLOOM startup aborted — missing required configuration:\n" + "\n".join(
@@ -137,26 +137,30 @@ def _validate_required_config(settings) -> None:
 def create_app() -> FastAPI:
     settings = get_settings()
     _validate_required_config(settings)
-    atlas_secret_warning = atlas_webhook_secret_warning(settings)
-    if atlas_secret_warning:
-        logging.getLogger(__name__).warning(atlas_secret_warning)
     allow_local_domain_access = not settings.is_production
     configured_allowed_hosts = settings.network.allowed_hosts
+    approved_domains = settings.network.approved_domain_suffixes
 
     @asynccontextmanager
     async def _lifespan(_app: FastAPI):
         try:
             yield
         finally:
-            # Best-effort shutdown to flush/stop metrics writer.
-            stop_all_writers()
+            from bloom_lims.native_runtime import close_records_pool
+
+            try:
+                stop_all_writers()
+            finally:
+                close_records_pool()
 
     app = FastAPI(lifespan=_lifespan, version=__version__)
     dag_mount = mount_tapdb_dag_api(app)
     app.state.observability = BloomObservabilityStore(
         dag_advertisement=dag_mount.advertisement or {},
         mounted_route_paths=lambda: {
-            route.path for route in app.routes if "GET" in (getattr(route, "methods", None) or set())
+            route.path
+            for route in app.routes
+            if "GET" in (getattr(route, "methods", None) or set())
         },
     )
     refresh_template_globals()
@@ -221,6 +225,9 @@ def create_app() -> FastAPI:
     # Request attribution context for TapDB-style DB metrics.
     @app.middleware("http")
     async def _metrics_request_context(request, call_next):
+        from bloom_lims.attribution import begin_request, end_request
+
+        identity_token = begin_request()
         token_path = request_path_var.set(request.url.path)
         token_method = request_method_var.set(request.method)
         try:
@@ -228,15 +235,16 @@ def create_app() -> FastAPI:
         finally:
             request_path_var.reset(token_path)
             request_method_var.reset(token_method)
+            end_request(identity_token)
 
     app.mount("/static", StaticFiles(directory="static"), name="static")
-    app.mount("/templates", StaticFiles(directory="templates"), name="templates")
 
     app.add_middleware(
         TrustedHostMiddleware,
         allowed_hosts=build_trusted_hosts(
             allow_local=allow_local_domain_access,
             additional_hosts=configured_allowed_hosts,
+            approved_domains=approved_domains,
         ),
     )
     app.add_middleware(
@@ -245,6 +253,7 @@ def create_app() -> FastAPI:
         allow_origin_regex=build_allowed_origin_regex(
             allow_local=allow_local_domain_access,
             additional_hosts=configured_allowed_hosts,
+            approved_domains=approved_domains,
         ),
         allow_credentials=settings.api.cors_allow_credentials,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -258,6 +267,7 @@ def create_app() -> FastAPI:
             origin,
             allow_local=allow_local_domain_access,
             additional_hosts=configured_allowed_hosts,
+            approved_domains=approved_domains,
         ):
             return PlainTextResponse("Origin not allowed", status_code=403)
         return await call_next(request)
@@ -285,10 +295,12 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(RevisionConflict)
     async def native_revision_conflict(_request, _exc):
-        return JSONResponse(status_code=409, content={
-            "code": "stale_revision", "detail": "An object or relationship changed; reread before retrying.",
-        })
-    from bloom_lims.request_db import RequestDatabaseMiddleware
+        return JSONResponse(
+            status_code=409,
+            content={
+                "code": "stale_revision",
+                "detail": "An object or relationship changed; reread before retrying.",
+            },
+        )
 
-    app.add_middleware(RequestDatabaseMiddleware)
     return app

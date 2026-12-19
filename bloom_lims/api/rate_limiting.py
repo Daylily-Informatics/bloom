@@ -1,61 +1,23 @@
-"""
-BLOOM LIMS Rate Limiting
-
-Provides rate limiting middleware for API endpoints to prevent abuse
-and ensure fair resource allocation.
-
-Usage:
-    from bloom_lims.api.rate_limiting import RateLimiter, rate_limit
-
-    # As decorator
-    @rate_limit(requests_per_minute=60)
-    def my_endpoint():
-        pass
-
-    # As middleware
-    limiter = RateLimiter(requests_per_minute=100)
-    app.add_middleware(limiter.middleware)
-
-Environment Variables:
-    BLOOM_DISABLE_RATE_LIMITING: Set to "1" or "true" to disable rate limiting
-                                  (useful for testing and CI environments)
-"""
+"""Shared per-process request rate limiter for Bloom API and GUI routes."""
 
 import logging
 import os
 import time
 from collections import defaultdict
 from dataclasses import dataclass
-from functools import wraps
 from threading import Lock
-from typing import Any, Callable, Dict, Optional, Tuple, TypeVar
+from typing import Any, Dict, Optional, Tuple
 
 from bloom_lims.config import get_settings
 
 logger = logging.getLogger(__name__)
-
-F = TypeVar("F", bound=Callable[..., Any])
 
 DEFAULT_EXCLUDE_PATHS = [
     "/health",
     "/health/live",
     "/health/ready",
     "/readyz",
-    # Atlas talks to these endpoints with an API key as a trusted service client.
-    # Applying the generic per-IP middleware limiter here blocks legitimate
-    # internal workflows like high-volume tube/specimen creation.
-    "/api/v1/external/atlas/",
 ]
-
-
-@dataclass
-class RateLimitConfig:
-    """Configuration for rate limiting."""
-
-    requests_per_minute: int = 60
-    requests_per_hour: int = 1000
-    burst_size: int = 10
-    enabled: bool = True
 
 
 @dataclass
@@ -82,10 +44,10 @@ class RateLimiter:
 
     def __init__(
         self,
-        requests_per_minute: int = 60,
-        requests_per_hour: int = 1000,
-        burst_size: int = 10,
-        enabled: bool = True,
+        requests_per_minute: Optional[int] = None,
+        requests_per_hour: Optional[int] = None,
+        burst_size: Optional[int] = None,
+        enabled: Optional[bool] = None,
     ):
         """
         Initialize rate limiter.
@@ -96,25 +58,31 @@ class RateLimiter:
             burst_size: Additional burst capacity
             enabled: Whether rate limiting is active
         """
-        self.requests_per_minute = requests_per_minute
-        self.requests_per_hour = requests_per_hour
-        self.burst_size = burst_size
-        self.enabled = enabled
+        settings = get_settings().api
+        self.requests_per_minute = (
+            settings.rate_limit_requests
+            if requests_per_minute is None
+            else requests_per_minute
+        )
+        self.requests_per_hour = (
+            settings.rate_limit_requests_per_hour
+            if requests_per_hour is None
+            else requests_per_hour
+        )
+        self.burst_size = (
+            settings.rate_limit_burst_size if burst_size is None else burst_size
+        )
+        self.enabled = settings.rate_limit_enabled if enabled is None else enabled
 
         self._buckets: Dict[str, ClientBucket] = defaultdict(
             lambda: ClientBucket(
-                tokens=burst_size,
+                tokens=self.burst_size,
                 last_update=time.time(),
                 minute_start=time.time(),
                 hour_start=time.time(),
             )
         )
         self._lock = Lock()
-
-        # Load from settings if available
-        settings = get_settings()
-        if hasattr(settings, "api") and hasattr(settings.api, "rate_limit_per_minute"):
-            self.requests_per_minute = settings.api.rate_limit_per_minute
 
     def is_allowed(self, client_id: str) -> Tuple[bool, Dict[str, Any]]:
         """
@@ -215,77 +183,6 @@ class RateLimiter:
                 self._buckets.clear()
 
 
-# Global rate limiter instance
-_global_limiter: Optional[RateLimiter] = None
-
-
-def get_rate_limiter() -> RateLimiter:
-    """Get or create the global rate limiter."""
-    global _global_limiter
-    if _global_limiter is None:
-        _global_limiter = RateLimiter()
-    return _global_limiter
-
-
-def rate_limit(
-    requests_per_minute: Optional[int] = None,
-    client_id_func: Optional[Callable[..., str]] = None,
-) -> Callable[[F], F]:
-    """
-    Decorator to rate limit a function.
-
-    Args:
-        requests_per_minute: Override default limit (None = use global)
-        client_id_func: Function to extract client ID from args (default: first arg)
-
-    Usage:
-        @rate_limit(requests_per_minute=30)
-        def api_endpoint(request):
-            pass
-    """
-
-    def decorator(func: F) -> F:
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            limiter = get_rate_limiter()
-
-            # Extract client ID
-            if client_id_func:
-                client_id = client_id_func(*args, **kwargs)
-            elif args:
-                # Try to get client IP from request object
-                request = args[0]
-                if hasattr(request, "client"):
-                    client_id = str(getattr(request.client, "host", "unknown"))
-                elif hasattr(request, "remote_addr"):
-                    client_id = request.remote_addr
-                else:
-                    client_id = "default"
-            else:
-                client_id = "default"
-
-            # Check rate limit
-            allowed, info = limiter.is_allowed(client_id)
-
-            if not allowed:
-                logger.warning(
-                    f"Rate limit exceeded for {client_id}: {info.get('reason')}"
-                )
-                # Raise or return appropriate response
-                from bloom_lims.core.exceptions import BloomError
-
-                raise BloomError(
-                    f"Rate limit exceeded. Retry after {info.get('retry_after', 60)} seconds",
-                    error_code="RATE_LIMIT_EXCEEDED",
-                )
-
-            return func(*args, **kwargs)
-
-        return wrapper  # type: ignore
-
-    return decorator
-
-
 def is_rate_limiting_disabled() -> bool:
     """Check if rate limiting is disabled via environment variable."""
     disabled = os.environ.get("BLOOM_DISABLE_RATE_LIMITING", "").lower()
@@ -308,8 +205,8 @@ class RateLimitMiddleware:
     def __init__(
         self,
         app,
-        requests_per_minute: int = 60,
-        requests_per_hour: int = 1000,
+        requests_per_minute: Optional[int] = None,
+        requests_per_hour: Optional[int] = None,
         exclude_paths: Optional[list] = None,
     ):
         self.app = app

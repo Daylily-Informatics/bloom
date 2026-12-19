@@ -1,185 +1,186 @@
-"""Focused tests for Bloom's beta run resolver surface."""
+"""Run identity belongs to the observed dataset and its authorized OWY registrar."""
 
-from __future__ import annotations
-
-import os
-import secrets
-import sys
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
-from fastapi.testclient import TestClient
 
-from bloom_lims.api.v1.dependencies import APIUser, require_external_token_auth
-from bloom_lims.auth.rbac import ENABLE_ATLAS_API_GROUP, ENABLE_URSA_API_GROUP
+from bloom_lims.domain import observed_runs
+from bloom_lims.domain.observed_runs import ObservedRunService
 
-os.environ["BLOOM_DEV_AUTH_BYPASS"] = "true"
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from main import app  # noqa: E402
-
-
-@pytest.fixture(autouse=True)
-def _clear_overrides():
-    yield
-    app.dependency_overrides.clear()
-
-
-def _external_rw_user() -> APIUser:
-    token = secrets.token_hex(8)
-    return APIUser(
-        email="beta-resolver@example.com",
-        user_id=f"user-{token}",
-        roles=["READ_WRITE"],
-        groups=[ENABLE_ATLAS_API_GROUP, ENABLE_URSA_API_GROUP],
-        auth_source="token",
-        is_service_account=True,
-        token_scope="internal_rw",
-        token_id=f"token-{token}",
-    )
+ROUTE = "/api/v1/lab-actions/labware/observed-runs"
+DATASET = {
+    "operation_key": "fixture-registration",
+    "operation": "Record observed dataset",
+    "name": "fixture",
+    "platform": "ILMN",
+    "source_system": "fixture-source",
+    "run_type": "fixture",
+    "physical_run_key": "fixture-event",
+    "storage_uri": "s3://example.invalid/dataset/",
+    "dataset_revision": "r1",
+    "source_fingerprint": {"run": "fixture"},
+    "instrument": None,
+    "flowcells": [],
+    "pool_material_euid": None,
+}
+STATE = {
+    "issuer": "owy",
+    "uri": "s3://example.invalid/dataset/state.json",
+    "dataset_revision": "r1",
+}
+OWY = "offwithyou-seqnas-xfer"
 
 
-def _opaque(prefix: str) -> str:
-    return f"{prefix}-{secrets.token_hex(8)}"
-
-
-def _seed_beta_run(client: TestClient) -> tuple[str, str]:
-    atlas_context = {
-        "atlas_tenant_id": _opaque("tenant"),
-        "atlas_trf_euid": _opaque("trf"),
-        "atlas_patient_euid": _opaque("patient"),
-        "fulfillment_items": [
-            {
-                "atlas_test_euid": _opaque("test"),
-                "atlas_test_fulfillment_item_euid": _opaque("proc"),
-            }
-        ],
+@pytest.mark.parametrize(
+    "platform,identifier,run_type",
+    [
+        ("ILMN", "TESTING-ILMN", "ILLUMINA"),
+        ("ILMN", "TESTING-ILMN", "ilmn"),
+        ("ONT", "TESTING-ONT", "ONT"),
+        ("ONT", "TESTING-ILMN", "ont"),
+        ("ULTIMA", "TESTING-ULTIMA", "ULTIMA"),
+        ("ILMN", "TESTING-ULTIMA", "illumina"),
+    ],
+)
+def test_owy_rejects_an_unreadable_run_before_claiming_its_key(
+    platform, identifier, run_type
+):
+    service = Mock()
+    service._observed_object.return_value.json_addl = {
+        "properties": {"identifier_source": OWY, "observed_identifier": identifier}
     }
-    specimen = client.post(
-        "/api/v1/external/atlas/beta/materials",
-        headers={"Idempotency-Key": _opaque("idem-material")},
-        json={"specimen_name": "resolver-specimen", "atlas_context": atlas_context},
-    )
-    assert specimen.status_code == 200, specimen.text
-    specimen_payload = specimen.json()
-    specimen_euid = specimen_payload["specimen_euid"]
-    container_euid = specimen_payload["container_euid"]
-
-    queued = client.post(
-        f"/api/v1/external/atlas/beta/queues/extraction_rnd/items/{container_euid}",
-        headers={"Idempotency-Key": _opaque("idem-queue")},
-        json={"metadata": {"queue": "resolver"}},
-    )
-    assert queued.status_code == 200, queued.text
-
-    extraction = client.post(
-        "/api/v1/external/atlas/beta/extractions",
-        headers={"Idempotency-Key": _opaque("idem-extract")},
-        json={
-            "source_specimen_euid": specimen_euid,
-            "well_name": "A1",
-            "extraction_type": "gdna",
-            "atlas_test_fulfillment_item_euid": atlas_context["fulfillment_items"][0][
-                "atlas_test_fulfillment_item_euid"
-            ],
+    request = dict(
+        DATASET,
+        platform=platform,
+        source_system=OWY,
+        run_type=run_type,
+        instrument={
+            "euid": None,
+            "identifier": identifier,
+            "name": identifier,
+            "source_system": OWY,
         },
     )
-    assert extraction.status_code == 200, extraction.text
-    extraction_output_euid = extraction.json()["extraction_output_euid"]
+    with pytest.raises(ValueError, match="run_type"):
+        ObservedRunService.register_observed_run(service, request)
+    service.factory.claim_instance_by_identity.assert_not_called()
 
-    qc = client.post(
-        "/api/v1/external/atlas/beta/post-extract-qc",
-        headers={"Idempotency-Key": _opaque("idem-qc")},
-        json={
-            "extraction_output_euid": extraction_output_euid,
-            "passed": True,
-            "next_queue": "ilmn_lib_prep",
-        },
+
+@pytest.mark.parametrize(
+    "source,platform,identifier,run_type",
+    [
+        (OWY, "ILMN", "TESTING-ILMN", "illumina"),
+        (OWY, "ONT", "TESTING-ONT", "ont"),
+        (OWY, "ULTIMA", "TESTING-ULTIMA", "ultima"),
+        (OWY, "ILMN", "other-instrument", "existing-observation"),
+        ("archive", "ILMN", "TESTING-ILMN", "historical-provider-evidence"),
+    ],
+)
+def test_existing_run_and_sequencer_are_reused_without_rewriting_run_type(
+    monkeypatch, source, platform, identifier, run_type
+):
+    service = Mock(workset=None)
+    service._lineages_to_child.return_value = []
+    instrument = service._observed_object.return_value
+    instrument.json_addl = {
+        "properties": {"identifier_source": source, "observed_identifier": identifier}
+    }
+    run = SimpleNamespace(
+        is_deleted=False, json_addl={"properties": {"run_type": run_type}}
     )
-    assert qc.status_code == 200, qc.text
-
-    lib_prep = client.post(
-        "/api/v1/external/atlas/beta/library-prep",
-        headers={"Idempotency-Key": _opaque("idem-libprep")},
-        json={
-            "source_extraction_output_euid": extraction_output_euid,
-            "platform": "ILMN",
-        },
+    claim = service.factory.claim_instance_by_identity
+    claim.return_value = SimpleNamespace(
+        instance=run, outcome=observed_runs.IdentityClaimOutcome.EXISTING
     )
-    assert lib_prep.status_code == 200, lib_prep.text
-    lib_output_euid = lib_prep.json()["library_prep_output_euid"]
-    library_material_euid = lib_prep.json()["library_material_euid"]
-
-    library_qc = client.post(
-        "/api/v1/external/atlas/beta/library-qc",
-        headers={"Idempotency-Key": _opaque("idem-library-qc")},
-        json={
-            "library_material_euid": library_material_euid,
-            "passed": True,
-            "next_queue": "ilmn_seq_pool",
-        },
+    monkeypatch.setattr(observed_runs, "lock_records", Mock())
+    monkeypatch.setattr(observed_runs, "object_payload", lambda obj, kind: obj)
+    request = dict(
+        DATASET,
+        platform=platform,
+        source_system=source,
+        run_type=run_type,
+        instrument={"euid": "existing-instrument"},
+        references=[],
     )
-    assert library_qc.status_code == 200, library_qc.text
+    result = ObservedRunService.register_observed_run(service, request)
+    assert result["run"] is run
+    assert result["instrument"] is instrument
+    assert claim.call_args.kwargs["properties"]["run_type"] == run_type
+    service._make.assert_not_called()
 
-    pool = client.post(
-        "/api/v1/external/atlas/beta/pools",
-        headers={"Idempotency-Key": _opaque("idem-pool")},
-        json={
-            "member_euids": [library_material_euid],
-            "platform": "ILMN",
-        },
+
+@pytest.mark.parametrize("platform", ["ILMN", "ONT", "ULTIMA"])
+def test_run_keeps_the_selected_dataset_and_command(
+    bloom_client, sign_in, storage, monkeypatch, platform
+):
+    sign_in()
+    execute = Mock(return_value={"replayed": False})
+    monkeypatch.setattr(ObservedRunService, "execute", execute)
+    result = bloom_client.post(ROUTE, json=DATASET | {"platform": platform})
+    assert result.status_code == 200
+    name, data = execute.call_args.args
+    assert name == "register_observed_run"
+    assert data["platform"] == platform
+    assert data["dataset_revision"] == "r1"
+    assert "owy_state" not in data
+    assert execute.call_args.kwargs["operation_key"] == DATASET["operation_key"]
+
+
+@pytest.mark.parametrize(
+    "instrument",
+    [
+        {},
+        {"identifier": "unqualified"},
+        {"euid": "existing-fixture", "identifier": "unrelated"},
+    ],
+)
+def test_rejects_ambiguous_or_partial_run_identity(
+    bloom_client, sign_in, storage, instrument
+):
+    sign_in()
+    assert (
+        bloom_client.post(ROUTE, json=DATASET | {"instrument": instrument}).status_code
+        == 422
     )
-    assert pool.status_code == 200, pool.text
-    pool_euid = pool.json()["pool_euid"]
+    storage.assert_not_called()
 
-    run = client.post(
-        "/api/v1/external/atlas/beta/runs",
-        headers={"Idempotency-Key": _opaque("idem-run")},
-        json={
-            "pool_euid": pool_euid,
-            "platform": "ILMN",
-            "flowcell_id": "FLOW-ILMN-01",
-            "status": "started",
-            "assignments": [
-                {
-                    "lane": "2",
-                    "library_barcode": "ILMN-IDX-01",
-                    "library_prep_output_euid": lib_output_euid,
-                    "library_material_euid": library_material_euid,
-                }
-            ],
-        },
+
+def test_registrar_is_bound_to_one_principal(
+    bloom_client, sign_in, storage, monkeypatch
+):
+    registrar = sign_in(token=True)
+    monkeypatch.setenv("BLOOM_OWY_REGISTRAR_EUID", "other-registrar")
+    body = DATASET | {"owy_state": STATE}
+    assert bloom_client.post(ROUTE, json=body).status_code == 403
+    storage.assert_not_called()
+    monkeypatch.setenv("BLOOM_OWY_REGISTRAR_EUID", registrar.user_id)
+    execute = Mock(return_value={"replayed": True})
+    monkeypatch.setattr(ObservedRunService, "execute", execute)
+    result = bloom_client.post(ROUTE, json=body)
+    assert result.status_code == 200
+    assert result.json()["replayed"] is True
+    assert execute.call_args.args[1]["owy_state"] == STATE
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"dataset_revision": "other"},
+        {"uri": "s3://example.invalid/folder/"},
+        {"uri": "https://example.invalid/file"},
+        {"uri": STATE["uri"] + "?version=2"},
+    ],
+)
+def test_invalid_state_never_reaches_storage(
+    bloom_client, sign_in, storage, monkeypatch, change
+):
+    registrar = sign_in(token=True)
+    monkeypatch.setenv("BLOOM_OWY_REGISTRAR_EUID", registrar.user_id)
+    assert (
+        bloom_client.post(
+            ROUTE, json=DATASET | {"owy_state": STATE | change}
+        ).status_code
+        == 400
     )
-    assert run.status_code == 200, run.text
-    return run.json()["run_euid"], atlas_context["fulfillment_items"][0][
-        "atlas_test_fulfillment_item_euid"
-    ]
-
-
-def test_run_resolver_returns_404_for_unknown_index():
-    app.dependency_overrides[require_external_token_auth] = _external_rw_user
-
-    with TestClient(app) as client:
-        run_euid, expected_fulfillment_item = _seed_beta_run(client)
-
-        missing = client.get(
-            f"/api/v1/external/atlas/beta/runs/{run_euid}/resolve",
-            params={
-                "flowcell_id": "FLOW-ILMN-01",
-                "lane": "2",
-                "library_barcode": "DOES-NOT-EXIST",
-            },
-        )
-        assert missing.status_code == 404, missing.text
-
-        resolved = client.get(
-            f"/api/v1/external/atlas/beta/runs/{run_euid}/resolve",
-            params={
-                "flowcell_id": "FLOW-ILMN-01",
-                "lane": "2",
-                "library_barcode": "ILMN-IDX-01",
-            },
-        )
-        assert resolved.status_code == 200, resolved.text
-        assert (
-            resolved.json()["atlas_test_fulfillment_item_euid"]
-            == expected_fulfillment_item
-        )
+    storage.assert_not_called()

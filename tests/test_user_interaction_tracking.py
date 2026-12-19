@@ -29,11 +29,15 @@ def test_track_user_interaction_creates_lineage_from_actor():
         bo,
         "BCN-35",
         relationship_type="user_created",
-        action_ds={"curr_user": {"email": "user@lsmc.com", "cognito_sub": "sub-1"}},
+        action_ds={
+            "curr_user": {"email": "user@staff.example.invalid", "cognito_sub": "sub-1"}
+        },
     )
 
     assert actor_euid == "BAR-1"
-    bo._upsert_user_actor.assert_called_once_with(user_id="sub-1", email="user@lsmc.com")
+    bo._upsert_user_actor.assert_called_once_with(
+        user_id="sub-1", email="user@staff.example.invalid"
+    )
     bo.create_generic_instance_lineage_by_euids.assert_called_once_with(
         "BAR-1",
         "BCN-35",
@@ -59,7 +63,10 @@ def test_do_action_base_tracks_user_action_lineage(monkeypatch):
     bo = _build_bloom_obj_stub()
     action_name = "action/core/set_object_status/1.0"
     now_dt = "2026-03-03 12:34:56"
-    action_ds = {"deactivate_actions_when_executed": [], "curr_user": "user@lsmc.com"}
+    action_ds = {
+        "deactivate_actions_when_executed": [],
+        "curr_user": "user@staff.example.invalid",
+    }
     bobj = SimpleNamespace(
         json_addl={
             "action_groups": {
@@ -79,15 +86,19 @@ def test_do_action_base_tracks_user_action_lineage(monkeypatch):
     )
     bo.get_by_euid = MagicMock(return_value=bobj)
     bo.track_user_interaction = MagicMock()
-    monkeypatch.setattr("bloom_lims.domain.base.flag_modified", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        "bloom_lims.domain.base.flag_modified", lambda *_args, **_kwargs: None
+    )
 
-    result = BloomObj._do_action_base(bo, "BCN-35", action_name, "core", action_ds, now_dt)
+    result = BloomObj._do_action_base(
+        bo, "BCN-35", action_name, "core", action_ds, now_dt
+    )
 
     assert result is bobj
     action_state = bobj.json_addl["action_groups"]["core"]["actions"][action_name]
     assert action_state["action_executed"] == "1"
     assert action_state["executed_datetime"] == [now_dt]
-    assert action_state["action_user"] == ["user@lsmc.com"]
+    assert action_state["action_user"] == ["user@staff.example.invalid"]
     bo.session.commit.assert_called_once()
     bo.track_user_interaction.assert_called_once_with(
         "BCN-35",

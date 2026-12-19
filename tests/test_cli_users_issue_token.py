@@ -75,7 +75,7 @@ def test_issue_token_emits_plaintext_token(
             "users",
             "issue-token",
             "--username",
-            "john@daylilyinformatics.bio",
+            "operator@operator-bio.example.invalid",
             "--token-name",
             "atlas-demo",
             "--scope",
@@ -130,8 +130,8 @@ def test_provision_local_emits_user_payload(
             SimpleNamespace(
                 uid=42,
                 euid="BMUSR00042",
-                username="dayhoff@lsmc.bio",
-                email="dayhoff@lsmc.bio",
+                username="dayhoff@services.example.invalid",
+                email="dayhoff@services.example.invalid",
             ),
             True,
         ),
@@ -153,9 +153,9 @@ def test_provision_local_emits_user_payload(
             "users",
             "provision-local",
             "--username",
-            "dayhoff@lsmc.bio",
+            "dayhoff@services.example.invalid",
             "--name",
-            "dayhoff@lsmc.bio",
+            "dayhoff@services.example.invalid",
             "--role",
             "admin",
             "--group",
@@ -168,7 +168,7 @@ def test_provision_local_emits_user_payload(
 
     assert result.exit_code == 0
     payload = json.loads(result.output)
-    assert payload["username"] == "dayhoff@lsmc.bio"
+    assert payload["username"] == "dayhoff@services.example.invalid"
     assert payload["role"] == "ADMIN"
     assert payload["groups"] == ["API_ACCESS", "ENABLE_ATLAS_API"]
     assert set_role_calls == [(42, "ADMIN")]

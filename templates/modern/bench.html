@@ -1,0 +1,138 @@
+{% extends "modern/base.html" %}
+{% block title %}Bench queues — Bloom{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="/static/modern/css/labware_forms.css">
+<link rel="stylesheet" href="/static/modern/css/bench.css">
+{% endblock %}
+{% block content %}
+<div class="page-header bench-screen"><h1>Bench queues</h1>
+{% if page_config.can_admin %}<button class="btn btn-outline" id="designate-storage" type="button">Designate gDNA storage rack</button>{% endif %}
+{% if page_config.can_write %}<button class="btn btn-outline" id="manual-open" type="button">Add manual work</button>{% endif %}
+</div>
+<section aria-label="Select bench work" class="card bench-screen" data-operator="{{ user.email }}" data-tenant="{{ user.tenant_id }}"><div class="card-body">
+  <div id="bench-single-item" hidden>
+    <a href="/bench">All bench queues</a>
+    <button class="btn btn-outline" type="button" id="bench-reload-item">Refresh this pick</button>
+  </div>
+  <form id="bench-filters" class="bench-filters">
+    <label>Stage<select name="stage"><option value="extraction">Extraction</option><option value="quant">gDNA quant</option><option value="library_prep">Library preparation</option><option value="gdna_storage">gDNA storage</option><option value="biospecimen_exit">Original BioSpecimen Tube exit</option></select></label>
+    <label hidden id="bench-platform">Platform<select name="platform"><option value="">All platforms</option><option>ILMN</option><option>ONT</option><option>ULTIMA</option></select></label>
+    <label id="bench-queue-filter">Assigned queue<select name="queue_euid"><option value="">All work</option></select></label>
+    {% if page_config.can_admin %}
+    <button id="bench-publish-queue" type="button" class="btn btn-outline">New queue</button>
+    <button id="bench-retire-queue" type="button" class="btn btn-outline" hidden>Retire queue</button>
+    {% endif %}
+    <label>Work status<select name="state"><option value="ready">Ready</option><option value="claimed">Claimed</option><option value="completed">Completed</option><option value="awaiting_measurement">Awaiting amount measurement</option><option value="stored">Stored</option><option value="retrieved">Retrieved</option><option value="exhausted">Exhausted</option><option value="cancelled">Cancelled</option><option value="abandoned">Abandoned</option><option value="">All states</option></select></label>
+    <button class="btn btn-outline" type="submit">Refresh</button>
+  </form>
+  <p id="bench-status" role="status" aria-live="polite"></p>
+  <div class="bench-scroll"><table class="bench-table"><thead><tr>
+    <th scope="col"><span class="sr-only">Pick</span></th><th scope="col">Source location</th><th scope="col">Material</th><th scope="col">Requested work</th><th scope="col">Status</th><th scope="col">Action</th>
+  </tr></thead><tbody id="bench-rows"></tbody></table></div>
+  <div class="labware-buttons"><button class="btn btn-outline" type="button" id="bench-more" hidden>Show more work</button></div>
+</div></section>
+<section class="card mt-lg bench-screen"><div class="card-body">
+  <h2>Batch history</h2>
+  <p>Find a recorded roster or trace a member. Times below use your browser’s local time zone.</p>
+  <form id="batch-search" class="labware-form">
+    <div class="library-fields">
+      <label>Stage<select name="stage"><option value="">All stages</option><option value="extraction">Extraction</option><option value="quant">gDNA quant</option><option value="library_prep">Library preparation</option></select></label>
+      <label>Station<input name="station"></label>
+      <label>Recorded by<input name="operator" placeholder="Operator email"></label>
+      <label>Observed from<input name="since" type="datetime-local"></label>
+      <label>Before<input name="until" type="datetime-local"></label>
+    </div>
+    <details>
+      <summary>Filter by Atlas Test</summary>
+      <div class="library-fields">
+        <label>Atlas tenant UUID<input name="atlas_test_tenant_id"></label>
+        <label>Test EUID<input name="atlas_test_euid"></label>
+      </div>
+    </details>
+    <div class="labware-buttons">
+      <label class="labware-checkbox"><input type="checkbox" name="processed_only">With processed members only</label>
+      <button type="submit" class="btn btn-outline">Find batches</button>
+      <button id="batch-more" hidden type="button" class="btn btn-outline">Show more</button>
+    </div>
+  </form>
+  <div id="batch-matches"></div>
+  {% if page_config.can_write %}
+  <details class="library-tool" id="batch-setup">
+    <summary>Start a roster <span id="batch-count"></span></summary>
+    <p>Scan a physical holder, rack or plate, choose a queue item, or enter bench item EUIDs. A roster records intended membership only.</p>
+    <form id="batch-scan" class="labware-form">
+      <div class="library-fields">
+        <label>Scan stage<select name="stage" required><option value="">Choose stage</option><option value="extraction">Extraction</option><option value="quant">gDNA quant</option><option value="library_prep">Library preparation</option></select></label>
+        <label>Identifier<select name="kind"><option value="euid">Bloom EUID</option><option value="printed">Issuer-qualified label</option></select></label>
+        <label>Scanned value<input name="value" required autocomplete="off"></label>
+        <label hidden>Issuer namespace<input name="namespace" autocomplete="off"></label>
+        <label hidden>Label kind<input name="label_kind" autocomplete="off"></label>
+        <label>Work status<select name="state"><option value="">All states</option><option value="ready">Ready</option><option value="claimed">Claimed</option><option value="completed">Completed</option></select></label>
+        <label>Platform<select name="platform"><option value="">All platforms</option><option>ILMN</option><option>ONT</option><option>ULTIMA</option></select></label>
+      </div>
+      <div class="labware-buttons">
+        <button type="submit" class="btn btn-outline" value="preview">Find work</button>
+        <button type="submit" class="btn btn-primary" value="record">Record scan</button>
+      </div>
+      <p>Record scan preserves this observation even when there is no unique match. Recording does not claim work.</p>
+      <div id="batch-scan-results" aria-live="polite"></div>
+    </form>
+    <form id="batch-open" class="labware-form">
+      <div class="library-fields">
+        <label>Stage<select name="stage" required><option value="">Choose stage</option><option value="extraction">Extraction</option><option value="quant">gDNA quant</option><option value="library_prep">Library preparation</option></select></label>
+        <label>Station<input name="station" required></label>
+      </div>
+      <label>Bench item EUIDs, one per line<textarea name="picks" rows="3" required></textarea></label>
+      <div><button class="btn btn-primary" type="submit">Record roster</button></div>
+    </form>
+  </details>
+  {% endif %}
+  <div id="batch-status" role="status" aria-live="polite"></div>
+  <div id="batch-detail"></div>
+  {% if page_config.can_write %}
+  <form class="labware-form" id="batch-event" hidden>
+    <h3 id="member-title"></h3>
+    <p>Record what you observed. This entry never changes a claim or workflow decision.</p>
+    <div class="library-fields">
+      <label>Observation<select name="observation" required><option value="">Choose observation</option><option value="processed">Processed</option><option value="held">Held</option><option value="released">Released</option><option value="skipped">Skipped</option><option value="mismatch">Mismatch</option><option value="ambiguous">Ambiguous</option></select></label>
+      <label>Observed identifier<input name="observed_identifier" required autocomplete="off"></label>
+      <label>Ekman task ID (optional)<input name="workflow_task_id" maxlength="250" autocomplete="off" spellcheck="false">
+        <small>Use the task ID shown in Ekman if this record will support a workflow hold or release.</small></label>
+      <label>Scan receipt EUID (optional)<input name="scan_receipt_euid" autocomplete="off"></label>
+      <label>Observed at<input name="observed_at" type="datetime-local" required step="1"></label>
+    </div>
+    <label>Reason<input name="reason" required></label>
+    <div class="labware-buttons"><button type="submit" class="btn btn-primary">Record observation</button>
+      <button type="button" class="btn btn-outline" id="batch-cancel">Cancel</button></div>
+  </form>
+  {% endif %}
+</div></section>
+<section class="card mt-lg bench-screen" id="pick-panel" hidden><div class="card-body">
+  <h2>Build a library pick sheet</h2>
+  <form id="pick-form" class="labware-form">
+    <label>Destination library plate <input name="plate" required placeholder="Scan plate EUID" autocomplete="off"></label>
+    <div id="pick-assignments"></div>
+    <div class="labware-buttons"><button class="btn btn-primary" type="submit">Preview pick sheet</button><button class="btn btn-outline" type="button" id="pick-clear">Clear selection</button></div>
+  </form>
+</div></section>
+<section class="card mt-lg" id="pick-preview" hidden><div class="card-body"><h2>Library preparation pick sheet</h2>
+  <div id="pick-output"></div><div class="labware-buttons bench-screen"><button class="btn btn-outline" type="button" id="pick-print">Print pick sheet</button></div>
+</div></section>
+{% include "modern/bench_library_tools.html" %}
+<dialog id="bench-dialog" class="bench-dialog" aria-labelledby="bench-dialog-title">
+  <form id="bench-editor" class="labware-form"><h2 id="bench-dialog-title"></h2><div id="bench-fields"></div>
+  <div role="status" id="dialog-status" aria-live="polite"></div>
+  <div class="labware-buttons"><button class="btn btn-primary" id="bench-save" type="submit">Save</button><button class="btn btn-outline" id="bench-cancel" type="button">Close</button></div>
+  </form>
+</dialog>
+{% include "modern/labware_config.html" %}
+<script src="/static/js/labware_api.js"></script>
+<script src="/static/js/bench_library_tools.js"></script>
+<script src="/static/js/bench_library_plan.js"></script>
+<script src="/static/js/bench_library_pool.js"></script>
+<script src="/static/js/bench_pool_queue.js"></script>
+<script src="/static/js/bench_ordered.js?v={{ gui_meta.version }}"></script>
+<script src="/static/js/bench_batches.js?v={{ gui_meta.version }}"></script>
+<script src="/static/js/bench_queues.js?v={{ gui_meta.version }}"></script>
+<script src="/static/js/bench.js?v={{ gui_meta.version }}"></script>
+{% endblock %}

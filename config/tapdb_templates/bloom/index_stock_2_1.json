@@ -1,0 +1,64 @@
+{
+  "$comment": "Additive Illumina single-index definition. Stocks have operator-supplied mappings.",
+  "templates": [
+    {
+      "name": "Illumina single i7 index reagent portion",
+      "category": "material",
+      "type": "reagent",
+      "subtype": "ilmn-single-index",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Physical single i7 index reagent with operator-supplied demultiplexing sequence",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "material_kind": "sequencing index reagent",
+          "platform": "ILMN"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Flowable bench selection context",
+      "category": "data",
+      "type": "bench-work",
+      "subtype": "plan-context",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "data_template",
+      "instance_polymorphic_identity": "data_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "An authenticated Plan activity physical picker context",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "purpose": "scoped physical selections for an operator activity"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  ]
+}

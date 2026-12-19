@@ -1,233 +1,124 @@
-# Bloom GUI
+# Bloom browser workspace
 
-Bloom's GUI is the browser-facing operations surface for the service. It is where an authenticated operator inspects queue runtime, navigates material state, searches across the material graph, uses the graph explorer, and accesses admin-only observability and token-management pages. It is not a second application bolted on top of the API; it is part of the same FastAPI process and shares the same config, session, and RBAC vocabulary.
+The fresh Bloom GUI is an API-driven labware workspace. Page handlers render
+HTML; every business mutation and print request uses a published API. Object
+identity, permissions, relationships, revisions and operation receipts are
+native TapDB records. The screen does not infer relationships from copied EUIDs.
 
-Bloom now uses the `daylily-auth-cognito==2.1.5` browser/session boundary. Browser sessions stay token-free, callback exchange is async in the web path, and runtime code should not depend on `daylily_auth_cognito.cli`.
+## Current pages
 
-## Session And Login Model
-
-The GUI auth flow is Cognito Hosted UI based and implemented through `daylily-auth-cognito` session helpers.
-
-Current route family:
-
-- `/login`
-- `/auth/login`
-- `/auth/callback`
-- `/auth/logout`
-- `/logout`
-- `/auth/error`
-
-Current behavior from `bloom_lims/gui/web_session.py` and `bloom_lims/gui/deps.py`:
-
-- session middleware is installed during app startup
-- the session cookie name is `bloom_session`
-- session max age is derived from `auth.session_timeout_minutes`
-- Bloom stores a normalized session principal and `user_data`, not raw OAuth tokens
-- callback and logout URLs come from Bloom config, not from ad hoc request reconstruction
-
-That last point matters behind reverse proxies: Bloom is designed to trust its YAML auth config for callback/logout URLs instead of deriving them from the internal bind address.
-
-## Supported Local-Dev Position
-
-The supported GUI bring-up path is:
-
-1. configure Cognito in the deployment-scoped Bloom YAML
-2. configure the TapDB namespace config Bloom delegates to
-3. start Bloom normally with `bloom server start`
-
-The codebase still contains test/dev bypass paths such as `BLOOM_OAUTH=no` and `BLOOM_DEV_AUTH_BYPASS`, but those are not the supported normal runtime model. The committed E2E tests use auth test fixtures and bypass-friendly paths where needed; operators should not treat those flags as standard configuration.
-
-## Main Screen Families
-
-| Screen | Route | What it is for |
+| Page | Route | Behavior |
 | --- | --- | --- |
-| Dashboard | `/` | top-level operator landing page |
-| Search | `/search` | unified search across instance, template, lineage, and audit records |
-| Create object wizard | `/create_object` | create instances from the modern creation flow |
-| Queue runtime | `/queue_details` | inspect current queue/runtime objects |
-| Equipment overview | `/equipment` -> `/equipment_overview` | equipment inventory and navigation |
-| Reagent overview | `/reagents` -> `/reagent_overview` | reagent inventory and navigation |
-| Template-driven create | `/create_from_template` | create an object directly from a chosen template |
-| User home | `/user_home` | operator home and admin affordances |
-| Admin | `/admin` | preference management, token issuance, dependency/admin links |
-| Admin metrics | `/admin/metrics` | raw DB metrics view |
-| Admin observability | `/admin/observability` | observability rollups |
-| Admin anomalies | `/admin/anomalies` | anomaly listing and detail pages |
-| Bloom graph explorer | `/dindex2` | Bloom-specific Cytoscape graph browser |
-| Embedded TapDB GUI | `/tapdb` (default) | Native object/template/lineage/audit views through host-session auth |
-| Embedded TapDB graph | `/tapdb/graph` (default mount) | Native TapDB graph UI |
+| Dashboard | `/` | Exact EUID lookup, persisted catalog, exact-template instance lookup, and plate/rack position plus occupant lookup. |
+| Bench queues | `/bench` | Browse eligible work and inspect the recorded claims and owner receipts. |
+| Lab actions | `/lab-actions` | Published-schema forms for creation, fills, transfers, placement, QC, indexing, runs, worksets, references, corrections and printing. |
+| Object reader | `/objects/{euid}` | Authorized native template, instance or lineage detail, current revision, properties and actual edge endpoints. |
+| Labware DAG | `/dindex2` | Shared owner projection, physical geometry, provenance playback, grouping, lanes, tracing and saved definitions. |
+| Saved queries and views | `/dindex2#labware-saved` | Independently persisted query and view controls through `/tapdb/api`. |
+| Help | `/help` | Current labware, provenance, persistence and printing behavior. |
+| Native administration | `/tapdb/` | Native template/object/history administration for Bloom administrators. |
+| Interactive API | `/docs` | Published API documentation; the schema is `/openapi.json`. |
 
-The dashboard is the best summary of current product emphasis. Its cards and links point toward queue runtime, search, equipment, reagents, and admin, which matches the queue-centric beta posture documented elsewhere in the repo.
+The dashboard does not substitute zero counts for unavailable data. Catalog and
+lookup errors are shown directly. Template selection uses exact
+category/type/subtype/version coordinates; reads never create missing objects
+or positions. Unassigned rack lookup omits both row and column and returns its
+single permanent multiple-occupant slot.
 
-## Notable Route Behavior
+## Identity and access
 
-Some GUI route choices are worth calling out because they reveal current product intent:
+Login uses the configured Cognito or Dayhoff broker flow. Authentication routes
+remain `/login`, `/auth/login`, `/auth/callback`, `/auth/daylily/callback`,
+`/oauth_callback`, `/auth/error`, `/auth/logout` and `/logout`, with the methods
+implemented by the auth router. Callback and public owner URLs come from explicit
+service configuration.
 
-- `/index2` and `/lims` still exist, but they redirect back to the dashboard path rather than defining a separate product surface.
-- `/controls` is retired and returns `404`.
-- `/graph` is retired as an alias; the supported graph explorer path is `/dindex2`.
-- workflow/workset pages are not current supported product surfaces even though some workflow-related code still exists in-repo.
+Verified tenant identity and native group membership determine authorization;
+see [Native tenant authentication](native-auth.md). A browser session never
+creates its own tenant, principal or grant. Current role effects are:
 
-## Roles And Permissions
-
-The GUI uses Bloom's current role ladder:
-
-| Role | Practical GUI effect |
+| Role | Browser capability |
 | --- | --- |
-| `READ_ONLY` | inspect records and non-mutating surfaces |
-| `READ_WRITE` | perform normal record mutations and queue/runtime actions |
-| `ADMIN` | access Bloom admin pages and admin-only graph mutations; maps to admin in the TapDB host bridge |
+| `READ_ONLY` | Read authorized records, use the DAG and playback, and use tenant-shared saved query/view controls. |
+| `READ_WRITE` | The reader capabilities plus business operations and print submission through the write APIs. |
+| `ADMIN` | The preceding capabilities plus native administration and permitted identity management. |
 
-Current role permissions:
+Saved definitions have their own creator/admin editing rules. A reader may make
+an independently owned variant; reading a graph does not confer permission to
+edit its source objects. Native administration is restricted separately from
+the native saved-query, DAG-view and executor API routes. Object links from the
+DAG point to the reader-accessible `/objects/{euid}`, not the administration UI.
+A canonical global reference is readable only through an authorized tenant's
+source assertion; global business objects are not generally exposed.
 
-- `READ_ONLY`: `bloom:read`, `token:self_manage`
-- `READ_WRITE`: `bloom:read`, `bloom:write`, `token:self_manage`
-- `ADMIN`: full permission set, including admin token management
+Theme choices continue through the published `/api/v1/me/preferences` API. The
+shared help affordance displays actual API routes, not undeclared CLI commands.
 
-### Groups
+## Forms and operation results
 
-Groups are separate from roles. They do not currently form a second role ladder in the router layer. Instead they act as feature and scope markers.
+The lab-action page reads the published OpenAPI request schemas and the active
+persisted catalog. Required fields, choices, nested records and property JSON
+come from those contracts. It displays the actual endpoint and JSON request
+before submission and retains the submitted request with the owning response.
+No server-side GUI route performs a separate business write.
 
-Current named system groups include:
+Bench requests carry an operation key. An explicit **New operation** starts a
+new request identity; the native command/receipt service owns repeat behavior.
+Property correction requires the returned revision and a reason. Rack movement
+requires the current placement edge or explicit null. Buttons that load those
+inputs are user-requested reads, not post-write verification.
 
-- `API_ACCESS`
-- `ENABLE_ATLAS_API`
-- `ENABLE_URSA_API`
-- `bloom-rnd`
-- `bloom-clinical`
-- `bloom-auditor`
+The label request form displays the configured provider’s status. When dispatch is
+enabled it lists the available labs, printers and label profiles. The accept-only
+provider skips discovery and reports that nothing was sent or queued.
+See [Label requests](../bloom_lims/docs/printer_config.md).
 
-Codes such as `bloom-readonly`, `bloom-readwrite`, and `bloom-admin` are defined in the RBAC module, but the current request path primarily derives permissions from roles and uses groups for feature gating and cohort tagging.
+## DAG and saved presentation
 
-## Admin-Only GUI Behavior
+`/dindex2` loads `GET /api/v1/labware/graph` with a persisted root, depth 0–12 and
+up to 2,000 objects. Its owner origin comes from the explicit Bloom public URL.
+The default pane spans the page width with controls below; dragging its lower
+right corner resizes it.
 
-Two important admin-only browser surfaces exist today.
+The grid header is the one real plate/rack object. Permanent wells and rack
+slots retain their geometry; earlier tube placements point to their actual old
+slots. Active containment moves as a display group when its top-level header is
+dragged. Parallel mode gives materials a separate lane and independent display
+offsets. Those gestures do not move physical material.
 
-### Admin Pages
+Arrows point child → parent. Double-click pulses both ancestor and descendant
+traces; selecting a node or edge shows its real EUID and owning-service link.
+Playback is available to authorized readers and follows recorded relationship
+changes, grouped by actual operation attribution. Realtime, half/fifth speed
+and double/quintuple speed all advance forward. Fit-on-step keeps additions in
+view; missing history is reported explicitly.
 
-`/admin`, `/admin/metrics`, `/admin/observability`, and `/admin/anomalies` are guarded by an admin session check. Non-admin users are redirected to:
+Queries select records. Independent native view v2 definitions save layout,
+lanes, group/node offsets, visibility, viewport and replay preferences. Local
+presentation changes persist only through explicit save actions. The complete
+contract is in [Labware projection and saved presentation](labware_layout.md).
 
-```text
-/user_home?admin_required=1
-```
+## Retired UI and helper routes
 
-The admin page currently includes:
+The fresh application does not mount the old operations router or graph-helper
+handlers. These routes have no compatibility aliases or redirects in the new
+workspace; old links do not migrate data or identities.
 
-- preference management
-- API token administration and issuance
-- links to observability and anomaly views
-- dependency info, including Zebra Day admin links when configured
+| Removed surface | Retired routes | Current capability |
+| --- | --- | --- |
+| Alternate home aliases | `/index2`, `/lims` | `/` |
+| Legacy search and bulk upload | `/search`, `/bulk_create_containers` | Exact dashboard lookups; explicit API operations. Spreadsheet import is not a current feature. |
+| Separate creation wizards | `/create_object`, `/create_from_template`, `/container-actions` | `/lab-actions` |
+| Equipment/reagent/control inventory pages | `/equipment`, `/equipment_overview`, `/reagents`, `/reagent_overview`, `/controls`, `/control_overview` | Exact catalog/template lookup and reader object pages. |
+| Queue/workflow pages | `/queue_details`; obsolete workflow templates | Worksets are organizational records; no workflow engine or queue execution UI. |
+| Old object, plate and audit pages | `/euid_details`, `/plate_visualization`, `/plate_carosel2`, `/vertical_exp`, `/get_related_plates`, `/object_templates_summary`, `/database_statistics`, `/bloom_schema_report`, `/user_audit_logs` | Object reader, labware DAG, catalog, and authorized native administration/history. |
+| Old user/admin screens | `/user_home`, `/admin`, `/admin/metrics`, `/admin/observability`, `/admin/anomalies`, `/admin/anomalies/{anomaly_id}` | Verified native identity APIs and authorized native administration. |
+| Old graph helpers | `/dagg`, `/api/graph/data`, `/api/object/{euid}`, `/api/graph/external`, `/api/graph/external/object`, `/get_node_info`, `/get_node_property` | Owner labware projection and object APIs; native DAG v2 remains a separate consumer contract. |
+| GUI mutations and generic action dispatch | `/ui/actions/execute`, `/api/lineage`, `DELETE /api/object/{euid}`, `/delete_by_euid`, `/update_object_name`, `/update_obj_json_addl_properties`, `/save_json_addl_key`, `/generic_templates`, `/query_by_euids` | Published typed lab-action APIs and native administration operations. |
+| Old GUI preference and cost helpers | `/update_preference`, `/update_accordion_state`, `/set_filter`, `/calculate_cogs_children`, `/calculate_cogs_parents` | Published preferences API; no replacement cost-calculation UI. |
 
-### Embedded TapDB GUI
-
-The default mount is `/tapdb`, configured by `BLOOM_TAPDB_MOUNT_PATH`; `BLOOM_TAPDB_MOUNT_ENABLED=0` disables it. When enabled, a mount failure aborts startup. The implementation uses public `create_tapdb_gui_app` and `TapdbHostBridge` with an explicit TapDB config.
-
-The bridge resolves the existing Bloom session and maps ADMIN to TapDB admin; other authenticated Bloom users map to TapDB user. READ_ONLY and READ_WRITE are therefore not separate native GUI roles. TapDB handles its route permissions. The entire mount is not guarded by the old Bloom-admin-only redirect wrapper.
-
-Native object details are at `/tapdb/object/{euid}` and the native graph is at `/tapdb/graph` with the default mount. Use persisted identifiers only. Native graph consumers such as Kahlo use `/api/dag/v2/*`, separately from the Bloom graph explorer described below.
-
-## Graph Explorer
-
-The graph explorer is one of the most distinct parts of Bloom's GUI.
-
-Current path:
-
-```text
-/dindex2
-```
-
-Current supporting helper APIs:
-
-- `/api/graph/data`
-- `/api/object/{euid}`
-- `/api/graph/external`
-- `/api/graph/external/object`
-- `/api/lineage`
-- `DELETE /api/object/{euid}`
-
-Current user-facing characteristics from templates and tests:
-
-- Cytoscape-based graph rendering
-- search/highlight inside the loaded graph
-- external graph expansion for Atlas-backed references
-- admin-only mutation gestures
-- restored legacy graph interaction shortcuts in the modern graph client
-
-Examples of graph-only affordances surfaced in `templates/modern/dag_explorer.html`:
-
-- `D + right click`: delete node or edge, admin only
-- `L + left click`: lineage creation gesture, admin only
-- external reference expansion when a node exposes graph-expandable Atlas links
-
-This is a strong example of Bloom's "operator tool" posture. The graph explorer is not just a read-only visualization; it is a material-state debugging and maintenance surface.
-
-## Search UI
-
-The GUI search page at `/search` is the browser face of search v2. It supports:
-
-- free-text query
-- category filters
-- record-type filters
-- facet display
-- pagination
-- export through `/api/v1/search/v2/export`
-
-It also accepts form submissions translated from older Dewey-oriented search forms. In other words, the GUI is already part of the migration path away from older search assumptions.
-
-## Queue Runtime, Equipment, Reagents, And Create Flows
-
-These are the operator-facing screens most people will use day to day.
-
-### Queue Runtime
-
-`/queue_details` exposes recent queue/runtime objects and gives the operator a focused view into the current queue-centric beta state.
-
-### Equipment And Reagents
-
-`/equipment_overview` and `/reagent_overview` render inventory-style summaries from current instance/template data. They are part of what makes Bloom a practical operator tool instead of only an API service.
-
-### Create Flows
-
-Bloom currently exposes two creation entrypoints:
-
-- `/create_object`: the more guided wizard
-- `/create_from_template`: a direct template-driven path
-
-Older workflow/workset-centric creation surfaces are not the current product direction.
-
-### Lab Actions
-
-`/lab-actions` exposes the temporary wet-lab action wizard for:
-
-- incoming tube to extraction plate mapping
-- extraction plate to extraction QC plate mapping
-- extraction plate to sequencing-library plate mapping
-- sequencing-library pool tube creation
-- sequencing run set setup
-- generic lab/run set creation and member management
-- plate-well associated data attachment
-- spreadsheet upload for `.csv` and `.xlsx` lab-action sheets
-- plate CSV export
-- ILMN sample-sheet download
-- generic EUID barcode print dispatch
-
-The GUI is backed by `/api/v1/lab-actions/*`. The GUI should remain an operator-friendly wrapper over the API rather than a separate behavior surface.
-
-The detailed runbook is [`lab_actions.md`](lab_actions.md). It includes the exact template matrix, lineage vocabulary, API examples, and production rollout checklist.
-
-## Evidence and release boundaries
-
-The [completed migration ledger](plans/20260911T150553Z_bloom_tapdb_10_1_migration_ledger.md) records normal SSO/dashboard access on Bloom 10.0.1 and native graph display through Kahlo 8.0.1. The dashboard median improved from 910.05 ms to 282.65 ms in the recorded single-round comparison; stats improved by 1.994x. These are measurements tied to that migration, not fresh claims for every route or deployment.
-
-The [phase-2 backlog](plans/20260912T045329Z_bloom_phase_2_backlog.md) includes stale footer branch/tag/commit text and long-lived request sessions. Use immutable release/image receipts for deployment provenance.
-
-For current GUI behavior, consult routes under `bloom_lims/gui/routes`, templates under `templates/modern`, the public TapDB bridge and the native DAG integration. Existing GUI/browser tests are reference material. Do not run them, collect a new screenshot campaign or redeploy for a docs-only release; follow [AGENTS.md](../AGENTS.md).
-
-## Practical Caveats
-
-The two most common GUI integration mistakes are configuration mistakes, not code mistakes:
-
-- incorrect Cognito callback/logout URLs
-- attempting to run with missing Bloom YAML auth values and then falling back to dev bypass flags
-
-If the GUI behaves strangely, verify the deployment-scoped Bloom YAML and TapDB config first. The GUI depends on the same config truth as the rest of the service.
+The associated retired templates, graph/action scripts and upload sample files
+are removed from the active UI assets. The current login page, shared styling,
+favicon, Cytoscape dependency, labware renderer and saved-definition client stay
+in place. Dated release/deployment ledgers describe historical states; they are
+not claims that removed routes still exist or that the fresh source is deployed.

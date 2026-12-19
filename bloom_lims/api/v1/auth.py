@@ -21,9 +21,13 @@ preferences_router = APIRouter(tags=["Preferences"])
 
 
 def _broker_preferences_contract(email: str) -> tuple[str, dict[str, str]]:
-    raw_url = str(os.environ.get("LSMC_AUTH_BROKER_USER_PREFERENCES_URL") or "").strip()
-    token = str(os.environ.get("LSMC_AUTH_BROKER_SERVICE_TOKEN") or "").strip()
-    service_id = str(os.environ.get("LSMC_AUTH_BROKER_SERVICE_ID") or "bloom").strip()
+    raw_url = str(
+        os.environ.get("DAYLILY_AUTH_BROKER_USER_PREFERENCES_URL") or ""
+    ).strip()
+    token = str(os.environ.get("DAYLILY_AUTH_BROKER_SERVICE_TOKEN") or "").strip()
+    service_id = str(
+        os.environ.get("DAYLILY_AUTH_BROKER_SERVICE_ID") or "bloom"
+    ).strip()
     if not raw_url:
         raise HTTPException(
             status_code=503, detail="Broker user preferences URL is not configured"
@@ -39,7 +43,7 @@ def _broker_preferences_contract(email: str) -> tuple[str, dict[str, str]]:
         )
     return raw_url.replace("{email}", quote(email, safe="")), {
         "Authorization": f"Bearer {token}",
-        "X-LSMC-Service-ID": service_id,
+        "X-DAYLILY-Service-ID": service_id,
     }
 
 
@@ -48,6 +52,7 @@ async def get_current_user(user: APIUser = Depends(require_api_auth)):
     """Get current authenticated user information."""
     return {
         "id": user.user_id,
+        "tenant_id": str(user.tenant_id),
         "email": user.email,
         "role": user.role,
         "roles": user.roles,
@@ -66,8 +71,8 @@ async def current_user_preferences(user: APIUser = Depends(require_api_auth)):
             status_code=400, detail="Authenticated user email is required"
         )
     url, headers = _broker_preferences_contract(user.email)
-    with httpx.Client(timeout=5.0) as client:
-        response = client.get(url, headers=headers)
+    async with httpx.AsyncClient(timeout=5.0) as client:
+        response = await client.get(url, headers=headers)
     if response.status_code >= 400:
         raise HTTPException(status_code=response.status_code, detail=response.text)
     return response.json()
@@ -104,23 +109,8 @@ async def update_current_user_preferences(
     if service_themes is not None:
         forward_payload["service_themes"] = service_themes
     url, headers = _broker_preferences_contract(user.email)
-    with httpx.Client(timeout=5.0) as client:
-        response = client.put(url, headers=headers, json=forward_payload)
-        if response.status_code < 400:
-            response = client.get(url, headers=headers)
+    async with httpx.AsyncClient(timeout=5.0) as client:
+        response = await client.put(url, headers=headers, json=forward_payload)
     if response.status_code >= 400:
         raise HTTPException(status_code=response.status_code, detail=response.text)
     return response.json()
-
-
-@router.post("/logout")
-async def logout():
-    """Logout current user.
-
-    Note: For JWT-based auth, this is typically handled client-side.
-    This endpoint can be used to invalidate refresh tokens if implemented.
-    """
-    return {
-        "success": True,
-        "message": "Logged out successfully",
-    }

@@ -8,10 +8,11 @@ from bloom_lims.gui.jinja import refresh_template_globals, templates
 def test_refresh_template_globals_exposes_deployment_banner(monkeypatch) -> None:
     fake_settings = SimpleNamespace(
         app_name="BLOOM LIMS",
+        auth=SimpleNamespace(mode="cognito"),
         api=SimpleNamespace(version="1.2.3"),
         ui=SimpleNamespace(
             support_email="support@example.com",
-            github_repo_url="https://github.com/Daylily-Informatics/bloom",
+            github_repo_url="https://code.example.invalid/bloom",
             show_environment_chrome=True,
         ),
         aws=SimpleNamespace(

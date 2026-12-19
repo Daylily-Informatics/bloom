@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{ 'Access Review' if auth_error else 'Login' }} - BLOOM LIMS</title>
+  <title>{{ logout_title or ('Access Review' if auth_error else 'Login') }} - BLOOM LIMS</title>
   <link rel="icon" href="/favicon.ico" sizes="any">
   
   <!-- Fonts -->
@@ -141,13 +141,31 @@
             <i class="fas fa-spa"></i>
             BLOOM
           </div>
+          {% if logout_title %}
+          <h1>{{ logout_title }}</h1>
+          <p class="login-subtitle">This applies only to Bloom in this browser. Other services keep their own sessions.</p>
+          {% else %}
           <p class="login-subtitle">{{ "Access Review" if auth_error else "Authentication Required" }}</p>
           <h1 style="margin: 0.75rem 0 0; font-size: 2.6rem;">{{ "This account could not complete sign-in." if auth_error else "BLOOM Laboratory Access" }}</h1>
           <p class="login-subtitle" style="margin-top: 0.9rem; max-width: 52ch;">
             Laboratory information management access is provisioned per deployment and user role.
           </p>
+          {% endif %}
         </div>
         <div class="login-card" style="margin: 0; background: rgba(17, 24, 39, 0.65); border: 1px solid rgba(148, 163, 184, 0.2);">
+          {% if logout_title %}
+          {% if logout_complete %}
+          <a class="btn btn-primary login-btn" href="/auth/login">Sign in to Bloom</a>
+          {% else %}
+          {% if logout_retry %}
+          <p>Bloom cleared the local sign-in. Login has not confirmed revocation. Retry or manage your sessions through Account preferences.</p>
+          {% endif %}
+          <form method="post" action="/auth/logout">
+            <button class="btn btn-primary login-btn" type="submit">{{ "Retry sign-out" if logout_retry else "Sign out of Bloom" }}</button>
+          </form>
+          {% endif %}
+          {% if account_preferences_url %}<a href="{{ account_preferences_url }}">Account preferences</a>{% endif %}
+          {% else %}
           {% if auth_error %}
           <div class="alert alert-error" style="margin-bottom: 1rem;">
             <i class="fas fa-triangle-exclamation"></i>
@@ -169,6 +187,7 @@
             <i class="fas fa-sign-in-alt"></i>
             {{ "Return to Sign In" if auth_error else "Sign in with AWS Cognito" }}
           </a>
+          {% endif %}
         </div>
       </div>
       <div class="login-footer">

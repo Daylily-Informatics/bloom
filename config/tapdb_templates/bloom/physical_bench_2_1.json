@@ -1,0 +1,61 @@
+{
+  "$comment": "Additive definition of physical bench obligations and material-level reservations.",
+  "templates": [
+    {
+      "name": "Physical bench work item",
+      "category": "data",
+      "type": "bench-work",
+      "subtype": "item",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "data_template",
+      "instance_polymorphic_identity": "data_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "A manual or Plan-associated physical bench obligation for a specified material portion.",
+        "properties": {
+          "labware_contract": "bloom.labware/v2"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Bench portion allocation",
+      "category": "data",
+      "type": "bench-work",
+      "subtype": "allocation",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "data_template",
+      "instance_polymorphic_identity": "data_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "A single tenant-scoped assignable portion allocation, with versioned item assignments.",
+        "properties": {
+          "labware_contract": "bloom.labware/v2"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  ]
+}

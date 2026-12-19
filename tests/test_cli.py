@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from cli_core_yo.certs import ResolvedHttpsCerts
 from typer.testing import CliRunner
 
 import bloom_lims.cli as cli_module
@@ -18,18 +19,6 @@ from bloom_lims.cli import (
     config_extra,
 )
 from bloom_lims.config import get_user_config_path
-
-try:
-    from cli_core_yo.certs import ResolvedHttpsCerts
-except ImportError:
-    from dataclasses import dataclass
-
-    @dataclass
-    class ResolvedHttpsCerts:
-        cert_path: Path
-        key_path: Path
-        source: str = "ensure_certs"
-
 
 server_commands = importlib.import_module("bloom_lims.cli.server")
 
@@ -406,6 +395,7 @@ class TestServerTlsBehavior:
             port=8912,
             environment="development",
             auth=SimpleNamespace(
+                mode="cognito",
                 cognito_user_pool_id="pool",
                 cognito_client_id="client",
                 cognito_domain="bloom.auth.us-east-1.amazoncognito.com",
@@ -422,15 +412,12 @@ class TestServerTlsBehavior:
             server_commands, "apply_runtime_environment", lambda settings: settings
         )
         monkeypatch.setattr(
-            server_commands, "atlas_webhook_secret_warning", lambda _settings: None
-        )
-        monkeypatch.setattr(
             server_commands,
             "get_tapdb_db_config",
             lambda: {"host": "localhost", "port": 5432, "database": "bloom"},
         )
 
-    def test_server_start_uses_shared_dayhoff_certs_and_reports_https(
+    def test_server_start_uses_explicit_certs_and_reports_https(
         self,
         runner: CliRunner,
         cli_app,
@@ -464,18 +451,25 @@ class TestServerTlsBehavior:
         )
         monkeypatch.setattr(server_commands.subprocess, "run", fake_run)
 
-        result = runner.invoke(cli_app, ["server", "start", "--foreground"])
+        result = runner.invoke(
+            cli_app,
+            [
+                "server",
+                "start",
+                "--foreground",
+                "--cert",
+                str(cert_pair.cert_path),
+                "--key",
+                str(cert_pair.key_path),
+            ],
+        )
 
         assert result.exit_code == 0, result.output
         assert "https://localhost:8912" in result.output
-        assert (
-            calls["resolve_kwargs"]["shared_certs_dir"]
-            == server_commands._deployment_shared_certs_dir()
-        )
-        assert (
-            calls["resolve_kwargs"]["fallback_certs_dir"]
-            == server_commands.PROJECT_ROOT / "certs"
-        )
+        assert calls["resolve_kwargs"] == {
+            "cert_path": str(cert_pair.cert_path),
+            "key_path": str(cert_pair.key_path),
+        }
         assert "--ssl-certfile" in calls["cmd"]
         assert str(cert_pair.cert_path) in calls["cmd"]
         assert "--ssl-keyfile" in calls["cmd"]
@@ -486,9 +480,6 @@ class TestServerTlsBehavior:
 
     def test_server_uses_shared_cli_core_cert_resolver(self) -> None:
         assert server_commands.resolve_https_certs.__module__ == "cli_core_yo.certs"
-        assert (
-            server_commands.shared_dayhoff_certs_dir.__module__ == "cli_core_yo.certs"
-        )
 
     def test_server_start_no_ssl_skips_cert_resolution_and_reports_http(
         self,

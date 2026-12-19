@@ -16,7 +16,10 @@ Fixtures:
     - clean_test_data: Cleanup fixture for test data
 """
 
+import json
 import logging
+import os
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -26,6 +29,8 @@ from tests.support.runtime import (
     ensure_test_runtime_environment,
     selected_items_need_local_tapdb,
 )
+
+pytest_plugins = ["tests.support.beta"]
 
 # Configure test logging
 logging.basicConfig(level=logging.WARNING)
@@ -46,17 +51,36 @@ def _ensure_db_backed_integration_runtime(pytestconfig):
         yield
         return
 
+    from daylily_tapdb.security_context import (
+        Attribution,
+        reset_invocation_attribution,
+        set_invocation_attribution,
+    )
+
     try:
-        ensure_local_tapdb_ready()
+        attribution = Attribution(
+            **json.loads(Path(os.environ["BLOOM_TEST_ATTRIBUTION"]).read_text())
+        )
     except Exception as exc:
         pytest.exit(
-            "BLOOM integration test bootstrap failed. "
-            f"{exc} "
-            "Retry after `source ./activate <deploy-name> && bloom db build --target local`.",
+            f"BLOOM_TEST_ATTRIBUTION must name an explicit TapDB v1 attribution file: {exc}",
             returncode=2,
         )
 
-    yield
+    token = set_invocation_attribution(attribution)
+    try:
+        try:
+            ensure_local_tapdb_ready()
+        except Exception as exc:
+            pytest.exit(
+                "BLOOM integration test bootstrap failed. "
+                f"{exc} "
+                "Retry with the same explicit attribution and local runtime configuration.",
+                returncode=2,
+            )
+        yield
+    finally:
+        reset_invocation_attribution(token)
 
 
 @pytest.fixture(scope="session")
@@ -194,10 +218,11 @@ def api_client():
     Yields:
         TestClient: FastAPI test client
     """
-    from bloom_lims.main import app
     from fastapi.testclient import TestClient
 
-    return TestClient(app)
+    from bloom_lims.app import create_app
+
+    return TestClient(create_app(), base_url="https://localhost:8912")
 
 
 @pytest.fixture(scope="function")

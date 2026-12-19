@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -7,16 +8,16 @@ from typing import Any
 from daylily_tapdb import require_seeded_templates
 from daylily_tapdb.factory import InstanceFactory
 from daylily_tapdb.models.instance import generic_instance
+from daylily_tapdb.revisions import apply_guarded_fields
 from daylily_tapdb.templates import TemplateManager
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from sqlalchemy.orm.attributes import flag_modified
 
 from bloom_lims.config import get_settings
-from bloom_lims.observability import ProjectionMetadata
+from bloom_lims.observability import SERVICE_NAME
 
-ANOMALY_TEMPLATE_CODE = "ops/anomaly-record/generic/1.0/"
-ANOMALY_PREFIX = "BAN"
+ANOMALY_TEMPLATE_CODE = "data/service-anomaly/bloom/2.1/"
+ANOMALY_PREFIX = "BG"
 
 
 @dataclass(frozen=True)
@@ -72,23 +73,15 @@ def redact_context(value: Any) -> Any:
 class TapdbAnomalyRepository:
     def __init__(self, db: Session):
         self.db = db
-        self.domain_code = str(get_settings().tapdb.domain_code).strip().upper()
+        self.domain_code = self.db.info["domain_code"]
+        self.owner_repo_name = self.db.info["owner_repo_name"]
+        self.tenant_id = self.db.info["tenant_id"]
         self.templates = TemplateManager()
         self.factory = InstanceFactory(
             self.templates,
             domain_code=self.domain_code,
         )
         self._templates_ready = False
-
-    def projection(self, *, observed_at: str | None = None) -> ProjectionMetadata:
-        seen_at = observed_at or datetime.now(UTC).isoformat()
-        return ProjectionMetadata(
-            state="ready",
-            stale=False,
-            observed_at=seen_at,
-            last_synced_at=seen_at,
-            detail=None,
-        )
 
     def record(
         self,
@@ -101,7 +94,7 @@ class TapdbAnomalyRepository:
     ) -> AnomalyRecord:
         self._ensure_templates()
         now = datetime.now(UTC).isoformat()
-        environment = get_settings().environment or "unknown"
+        environment = get_settings().deployment.name
         context = redact_context(redacted_context or {})
         existing = self._find_existing(
             category=category,
@@ -114,8 +107,9 @@ class TapdbAnomalyRepository:
                 session=self.db,
                 template_code=ANOMALY_TEMPLATE_CODE,
                 name=summary[:120],
+                tenant_id=self.tenant_id,
                 properties={
-                    "service": "bloom",
+                    "service": SERVICE_NAME,
                     "environment": environment,
                     "category": category,
                     "severity": severity,
@@ -140,16 +134,25 @@ class TapdbAnomalyRepository:
 
     def list(self, *, skip: int = 0, limit: int = 100) -> list[AnomalyRecord]:
         self._ensure_templates()
-        rows = [self._to_record(instance) for instance in self._instances()]
-        rows.sort(key=lambda row: row.last_seen_at, reverse=True)
-        return rows[skip : skip + limit]
+        last_seen = generic_instance.json_addl["properties"]["last_seen_at"].as_string()
+        stmt = (
+            self._scoped_instances()
+            .order_by(
+                last_seen.desc().nulls_last(),
+                generic_instance.created_dt.desc(),
+                generic_instance.uid.desc(),
+            )
+            .offset(skip)
+            .limit(limit)
+        )
+        return [self._to_record(instance) for instance in self.db.scalars(stmt)]
 
     def get(self, anomaly_id: str) -> AnomalyRecord | None:
         self._ensure_templates()
-        for instance in self._instances():
-            if instance.euid == anomaly_id:
-                return self._to_record(instance)
-        return None
+        instance = self.db.scalar(
+            self._scoped_instances().where(generic_instance.euid == anomaly_id)
+        )
+        return self._to_record(instance) if instance is not None else None
 
     def record_db_probe_failure(
         self, *, detail: str, latency_ms: float
@@ -185,65 +188,56 @@ class TapdbAnomalyRepository:
         fingerprint: str,
         environment: str,
     ) -> generic_instance | None:
-        for instance in self._instances():
-            props = self._props(instance)
-            if (
-                str(props.get("category") or "") == category
-                and str(props.get("severity") or "") == severity
-                and str(props.get("fingerprint") or "") == fingerprint
-                and str(props.get("environment") or "") == environment
-            ):
-                return instance
-        return None
+        props = generic_instance.json_addl["properties"]
+        stmt = (
+            self._scoped_instances()
+            .where(
+                props["category"].as_string() == category,
+                props["severity"].as_string() == severity,
+                props["fingerprint"].as_string() == fingerprint,
+                props["environment"].as_string() == environment,
+            )
+            .order_by(generic_instance.created_dt.desc(), generic_instance.uid.desc())
+            .limit(1)
+        )
+        return self.db.scalar(stmt)
 
-    def _instances(self) -> list[generic_instance]:
+    def _scoped_instances(self):
         category, type_name, subtype, version = ANOMALY_TEMPLATE_CODE.strip("/").split(
             "/"
         )
-        stmt = (
-            select(generic_instance)
-            .where(
-                generic_instance.domain_code == self.domain_code,
-                generic_instance.category == category,
-                generic_instance.type == type_name,
-                generic_instance.subtype == subtype,
-                generic_instance.version == version,
-                generic_instance.is_deleted.is_(False),
-            )
-            .order_by(generic_instance.created_dt.desc())
+        return select(generic_instance).where(
+            generic_instance.domain_code == self.domain_code,
+            generic_instance.issuer_app_code == self.owner_repo_name,
+            generic_instance.tenant_id == self.tenant_id,
+            generic_instance.category == category,
+            generic_instance.type == type_name,
+            generic_instance.subtype == subtype,
+            generic_instance.version == version,
+            generic_instance.is_deleted.is_(False),
         )
-        return list(self.db.execute(stmt).scalars())
 
     def _props(self, instance: generic_instance) -> dict[str, Any]:
-        payload = instance.json_addl or {}
-        if not isinstance(payload, dict):
-            payload = {}
-        properties = payload.get("properties")
-        if not isinstance(properties, dict):
-            properties = {}
-            payload["properties"] = properties
-            instance.json_addl = payload
-        return properties
+        return deepcopy((instance.json_addl or {}).get("properties", {}))
 
     def _write_props(
         self, instance: generic_instance, properties: dict[str, Any]
     ) -> None:
-        payload = instance.json_addl or {}
-        if not isinstance(payload, dict):
-            payload = {}
+        payload = deepcopy(instance.json_addl or {})
         payload["properties"] = properties
-        instance.json_addl = payload
-        if hasattr(instance, "_sa_instance_state"):
-            flag_modified(instance, "json_addl")
+        apply_guarded_fields(
+            self.db,
+            instance,
+            {"json_addl": payload},
+            expected_revision=instance.record_revision,
+        )
 
     def _to_record(self, instance: generic_instance) -> AnomalyRecord:
         props = self._props(instance)
         return AnomalyRecord(
             id=str(instance.euid),
-            service=str(props.get("service") or "bloom"),
-            environment=str(
-                props.get("environment") or (get_settings().environment or "unknown")
-            ),
+            service=props["service"],
+            environment=props["environment"],
             category=str(props.get("category") or "unknown"),
             severity=str(props.get("severity") or "unknown"),
             fingerprint=str(props.get("fingerprint") or ""),
@@ -252,7 +246,7 @@ class TapdbAnomalyRepository:
             last_seen_at=str(props.get("last_seen_at") or ""),
             occurrence_count=_safe_int(props.get("occurrence_count")),
             redacted_context=_safe_redacted_context(props.get("redacted_context")),
-            source_view_url=f"/admin/anomalies/{instance.euid}",
+            source_view_url=f"/objects/{instance.euid}",
         )
 
 
@@ -273,10 +267,3 @@ def _safe_redacted_context(value: Any) -> dict[str, Any]:
     if isinstance(value, (list, tuple)) and not value:
         return {}
     return {"value": redact_context(value)}
-
-
-def open_anomaly_repository(*, app_username: str):
-    from bloom_lims.tapdb_adapter import BLOOMdb3
-
-    bdb = BLOOMdb3(app_username=app_username)
-    return TapdbAnomalyRepository(bdb.session), bdb

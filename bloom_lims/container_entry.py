@@ -23,34 +23,18 @@ def _required_absolute_file(name: str) -> Path:
 
 
 def _start_server(**kwargs: object) -> None:
-    from bloom_lims.cli.server import start
+    from bloom_lims.cli.server import launch_server
 
-    start(**kwargs)
+    launch_server(container=True, **kwargs)
 
 
 def _initialize_runtime_context(config_path: Path) -> None:
-    from cli_core_yo.errors import ContextNotInitializedError
-    from cli_core_yo.runtime import get_context, initialize
-    from cli_core_yo.xdg import resolve_paths
+    """Select explicit service settings without constructing a fake CLI invocation."""
+    from cli_core_yo.runtime import service_settings
 
     from bloom_lims.cli import spec
 
-    try:
-        get_context()
-        return
-    except ContextNotInitializedError:
-        pass
-
-    initialize(
-        spec,
-        resolve_paths(spec.xdg),
-        config_path=config_path,
-        invocation={"entrypoint": "container"},
-        backend_name="container",
-        backend_kind="container",
-        runtime_guard_mode="off",
-        runtime_check_skipped=True,
-    )
+    service_settings(spec, config=config_path)
 
 
 def _initialize_tapdb_context() -> None:
@@ -74,14 +58,23 @@ def _initialize_tapdb_context() -> None:
 
 def _verify_existing_tapdb() -> None:
     """Fail startup unless the released schema and required templates exist."""
+    from uuid import UUID, uuid4
+
     from daylily_tapdb import require_seeded_templates
     from daylily_tapdb.external_references import (
         OPAQUE_IDENTIFIER_TEMPLATE_CODE,
         TAPDB_OBJECT_TEMPLATE_CODE,
     )
+    from daylily_tapdb.issuance import profile_from_config
+    from daylily_tapdb.security_context import Attribution
     from daylily_tapdb.templates.loader import load_template_configs
 
-    from bloom_lims.tapdb_adapter import BLOOMdb3
+    from bloom_lims.config import get_tapdb_db_config
+    from bloom_lims.domain.labware import VERSIONED_XRF_TEMPLATE
+    from bloom_lims.native_runtime import database_session
+
+    cfg = get_tapdb_db_config()
+    profile = profile_from_config(cfg)
 
     template_root = Path(__file__).resolve().parents[1] / "config" / "tapdb_templates"
     definitions = load_template_configs(template_root)
@@ -98,17 +91,22 @@ def _verify_existing_tapdb() -> None:
     }
     requirements.update(
         {
-            (OPAQUE_IDENTIFIER_TEMPLATE_CODE, "XRF"),
-            (TAPDB_OBJECT_TEMPLATE_CODE, "XRF"),
+            (OPAQUE_IDENTIFIER_TEMPLATE_CODE, profile.instance_prefix("XRF")),
+            (TAPDB_OBJECT_TEMPLATE_CODE, profile.instance_prefix("XRF")),
+            (VERSIONED_XRF_TEMPLATE, profile.instance_prefix("XRF")),
         }
     )
     if not requirements:
         raise RuntimeError("Bloom has no released TapDB template requirements")
-    with BLOOMdb3(app_username="bloom-startup-verify-existing") as db:
+    operation_id = str(uuid4())
+    actor = Attribution(
+        "service", "bloom", "bloom-startup", "bloom", operation_id, operation_id
+    )
+    with database_session(actor=actor, tenant_id=UUID(cfg["tenant_id"])) as session:
         require_seeded_templates(
-            db.session,
+            session,
             sorted(requirements),
-            domain_code=db.domain_code,
+            domain_code=cfg["domain_code"],
             app_name="Bloom",
         )
 

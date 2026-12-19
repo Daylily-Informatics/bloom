@@ -1,323 +1,84 @@
-"""Tests for Atlas lookup path preference, fallback, and cache staleness behavior."""
+"""The current Atlas lookup must fail closed on an unavailable or mismatched delegation."""
 
-from __future__ import annotations
+from uuid import uuid4
 
-import hashlib
-from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
-
+import httpx
 import pytest
 
-import bloom_lims.integrations.atlas.client as atlas_client_mod
-import bloom_lims.integrations.atlas.service as atlas_service_mod
-from bloom_lims.atlas_references import require_atlas_owner_kind
-from bloom_lims.integrations.atlas.client import AtlasClient, AtlasClientError
-from bloom_lims.integrations.atlas.service import AtlasDependencyError, AtlasService
+from bloom_lims.api.v1 import atlas_staff
+
+TUBES = "/api/v1/atlas/tubes"
 
 
-class _FakeResponse:
-    def __init__(self, status_code: int, payload: dict):
-        self.status_code = status_code
-        self._payload = payload
-        self.text = str(payload)
-
-    def json(self):
-        return self._payload
-
-
-def test_atlas_client_prefers_trf_lookup_path(monkeypatch):
-    calls = []
-
-    def fake_get(url, headers=None, timeout=None, verify=None):
-        calls.append(url)
-        return _FakeResponse(200, {"trf_euid": "TRF-100"})
-
-    monkeypatch.setattr(atlas_client_mod.requests, "get", fake_get)
-    client = AtlasClient(base_url="https://atlas.example.org", token="tok")
-
-    payload = client.get_trf("TRF-100")
-    assert payload["trf_euid"] == "TRF-100"
-    assert len(calls) == 1
-    assert calls[0].endswith("/api/integrations/bloom/v1/lookups/trfs/TRF-100")
+@pytest.mark.parametrize(
+    ("broker_code", "expected"),
+    [(401, 401), (403, 403), (404, 503), (429, 503), (500, 503), (503, 503)],
+)
+def test_rejected_delegation_does_not_expose_tubes(
+    bloom_client, atlas_request, broker_code, expected
+):
+    _, post, read, _ = atlas_request
+    post.side_effect = None
+    post.return_value = httpx.Response(broker_code)
+    result = bloom_client.get(TUBES, headers={"X-DAYLILY-Delegation": "delegated"})
+    assert result.status_code == expected
+    read.assert_not_called()
 
 
-def test_atlas_client_does_not_fall_back_to_legacy_trf_lookup_path(monkeypatch):
-    calls = []
-
-    def fake_get(url, headers=None, timeout=None, verify=None):
-        calls.append(url)
-        return _FakeResponse(404, {"detail": "not found"})
-
-    monkeypatch.setattr(atlas_client_mod.requests, "get", fake_get)
-    client = AtlasClient(base_url="https://atlas.example.org", token="tok")
-
-    try:
-        client.get_trf("TRF-101")
-    except AtlasClientError as exc:
-        assert exc.status_code == 404
-        assert exc.path == "/api/integrations/bloom/v1/lookups/trfs/TRF-101"
-    else:  # pragma: no cover - defensive
-        raise AssertionError("Expected AtlasClientError for 404 lookup response")
-
-    assert len(calls) == 1
-    assert calls[0].endswith("/api/integrations/bloom/v1/lookups/trfs/TRF-101")
+def test_login_timeout_does_not_serve_cached_or_unscoped_rows(
+    bloom_client, atlas_request
+):
+    _, post, read, _ = atlas_request
+    post.side_effect = httpx.ReadTimeout("Login unavailable")
+    result = bloom_client.get(TUBES, headers={"X-DAYLILY-Delegation": "delegated"})
+    assert result.status_code == 503
+    read.assert_not_called()
 
 
-def test_atlas_client_requires_exact_native_owner_scope(monkeypatch):
-    calls = []
-    tenant_id = "28ce303b-0712-402b-927e-b770c5979fcf"
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("calling_service", "unknown"),
+        ("operation", "bloom.atlas-tube.identity"),
+        ("resource", "other-tube"),
+        ("operation_id", ""),
+        ("user.email_verified", False),
+        ("user.groups", []),
+        ("user.verification_state", "pending"),
+        ("user.canonical_user_id", ""),
+        ("user.email", "invalid@example.test"),
+        ("accession_staff_scope.custody_tenant_id", str(uuid4())),
+        ("accession_staff_scope.all_customers", "true"),
+    ],
+)
+def test_staff_claims_must_match_request_and_custody_tenant(
+    bloom_client, atlas_request, field, value
+):
+    claims, _, read, _ = atlas_request
+    parent, _, key = field.rpartition(".")
+    (claims[parent] if parent else claims)[key] = value
+    response = bloom_client.get(TUBES, headers={"X-DAYLILY-Delegation": "delegated"})
+    assert response.status_code == 403
+    read.assert_not_called()
 
-    def fake_get(url, headers=None, timeout=None, verify=None):
-        calls.append((url, headers))
-        if url.endswith("/api/dag/manifest"):
-            return _FakeResponse(200, {"service_id": "atlas"})
-        return _FakeResponse(200, {
-            "service_id": "atlas", "euid": "owner-issued-value",
-            "record_type": "instance", "tenant_id": tenant_id,
-        })
 
-    monkeypatch.setattr(atlas_client_mod.requests, "get", fake_get)
-    monkeypatch.setattr(atlas_client_mod, "validate_dag_v2_manifest", lambda payload, expected_service_id: None)
-    client = AtlasClient(base_url="https://atlas.example.org", token="tok")
+@pytest.mark.parametrize(
+    ("failure", "status"),
+    [(LookupError, 404), (PermissionError, 403), (ValueError, 409)],
+)
+def test_lookup_maps_storage_errors(monkeypatch, failure, status):
+    from types import SimpleNamespace
 
-    receipt = client.require_native_object("owner-issued-value")
-    assert receipt["tenant_id"] == tenant_id
-    assert [url for url, _ in calls] == [
-        "https://atlas.example.org/api/dag/manifest",
-        "https://atlas.example.org/api/dag/v2/object/owner-issued-value",
-    ]
-    assert all(headers["Authorization"] == "Bearer tok" for _, headers in calls)
+    from fastapi import HTTPException
 
+    def unavailable(**kwargs):
+        raise failure("unavailable")
 
-def test_atlas_service_native_owner_uses_separate_dag_read_token(monkeypatch):
-    settings = SimpleNamespace(atlas=SimpleNamespace(
-        base_url="https://atlas.example.org", token="integration-token",
-        dag_read_token="dag-read-token", timeout_seconds=5, verify_ssl=True,
-        cache_ttl_seconds=60, organization_id="",
-    ))
-    monkeypatch.setattr(atlas_service_mod, "get_settings", lambda: settings)
-    monkeypatch.setattr(
-        atlas_client_mod, "validate_dag_v2_manifest",
-        lambda payload, expected_service_id: None,
+    monkeypatch.setattr(atlas_staff, "get_tapdb_db_config", dict)
+    monkeypatch.setattr(atlas_staff, "database_session", unavailable)
+    staff = SimpleNamespace(
+        scope=SimpleNamespace(custody_tenant_id=uuid4()), actor=object()
     )
-    calls = []
-
-    def fake_get(url, headers=None, timeout=None, verify=None):
-        calls.append(headers["Authorization"])
-        if url.endswith("/api/dag/manifest"):
-            return _FakeResponse(200, {"service_id": "atlas"})
-        return _FakeResponse(200, {
-            "service_id": "atlas", "euid": "owner-issued-value",
-            "record_type": "instance", "tenant_id": None,
-        })
-
-    monkeypatch.setattr(atlas_client_mod.requests, "get", fake_get)
-    service = AtlasService()
-    service.owner_client.require_native_object("owner-issued-value")
-    assert calls == ["Bearer dag-read-token", "Bearer dag-read-token"]
-    assert service.client.token == "integration-token"
-
-
-def test_atlas_owner_kind_is_checked_against_native_template():
-    receipt = {"category": "fulfillment", "type": "fulfillment-slot",
-               "subtype": "generic", "version": "1.0"}
-    require_atlas_owner_kind("atlas_test_fulfillment_item", receipt)
-    with pytest.raises(ValueError, match="owner kind differs"):
-        require_atlas_owner_kind("atlas_patient", receipt)
-
-
-def test_atlas_service_returns_stale_cached_payload_on_upstream_error(monkeypatch):
-    AtlasService._cache.clear()
-    settings = SimpleNamespace(
-        atlas=SimpleNamespace(
-            base_url="https://atlas.example.org",
-            token="tok",
-            timeout_seconds=5,
-            verify_ssl=True,
-            cache_ttl_seconds=600,
-            organization_id="00000000-0000-0000-0000-000000000001",
-            status_events_timeout_seconds=10,
-            status_events_max_retries=5,
-            status_events_backoff_base_seconds=0.5,
-        )
-    )
-    monkeypatch.setattr(atlas_service_mod, "get_settings", lambda: settings)
-
-    first_payload = {"trf_euid": "TRF-200"}
-    calls = {"count": 0}
-
-    def fake_get_trf(self, trf_euid):
-        calls["count"] += 1
-        if calls["count"] == 1:
-            return first_payload
-        raise AtlasClientError("upstream timeout")
-
-    monkeypatch.setattr(atlas_client_mod.AtlasClient, "get_trf", fake_get_trf)
-
-    service = AtlasService()
-    fresh = service.get_trf("TRF-200")
-    AtlasService._cache["trf:TRF-200"].expires_at = datetime.now(UTC) - timedelta(seconds=1)
-    stale = service.get_trf("TRF-200")
-
-    assert fresh.payload == first_payload
-    assert fresh.from_cache is False
-    assert fresh.stale is False
-
-    assert stale.payload == first_payload
-    assert stale.from_cache is True
-    assert stale.stale is True
-    assert isinstance(stale.fetched_at, datetime)
-    assert stale.fetched_at.tzinfo == UTC
-
-
-def test_atlas_client_container_trf_context_sends_tenant_header(monkeypatch):
-    captured = {}
-
-    def fake_get(url, headers=None, timeout=None, verify=None):
-        captured["url"] = url
-        captured["headers"] = headers or {}
-        return _FakeResponse(200, {"tenant_id": "tid", "order": {}, "patient": {}, "test_orders": [], "links": {}})
-
-    monkeypatch.setattr(atlas_client_mod.requests, "get", fake_get)
-    client = AtlasClient(base_url="https://atlas.example.org", token="tok")
-    payload = client.get_container_trf_context("BCN-55", "00000000-0000-0000-0000-000000000001")
-
-    assert payload["tenant_id"] == "tid"
-    assert captured["url"].endswith("/api/integrations/bloom/v1/lookups/containers/BCN-55/trf-context")
-    assert captured["headers"]["X-Atlas-Tenant-Id"] == "00000000-0000-0000-0000-000000000001"
-
-
-def test_atlas_client_test_status_event_push_sends_headers(monkeypatch):
-    captured = {}
-
-    def fake_post(url, headers=None, json=None, timeout=None, verify=None):
-        captured["url"] = url
-        captured["headers"] = headers or {}
-        captured["json"] = json or {}
-        return _FakeResponse(200, {"applied": True, "idempotent_replay": False})
-
-    monkeypatch.setattr(atlas_client_mod.requests, "post", fake_post)
-    client = AtlasClient(base_url="https://atlas.example.org", token="tok")
-    payload = client.push_test_status_event(
-        test_euid="TST-123",
-        tenant_id="00000000-0000-0000-0000-000000000001",
-        idempotency_key="idem-123",
-        payload={"event_id": "evt-1", "status": "IN_PROGRESS"},
-    )
-
-    assert payload["applied"] is True
-    assert captured["url"].endswith(
-        "/api/integrations/bloom/v1/tests/TST-123/status-events"
-    )
-    assert captured["headers"]["X-Atlas-Tenant-Id"] == "00000000-0000-0000-0000-000000000001"
-    assert captured["headers"]["Idempotency-Key"] == "idem-123"
-    assert captured["json"]["event_id"] == "evt-1"
-
-
-def test_atlas_service_generates_deterministic_test_status_idempotency_key():
-    key1 = AtlasService.make_status_event_idempotency_key(
-        tenant_id="00000000-0000-0000-0000-000000000001",
-        test_euid="TST-123",
-        event_id="evt-1",
-        status="IN_PROGRESS",
-    )
-    key2 = AtlasService.make_status_event_idempotency_key(
-        tenant_id="00000000-0000-0000-0000-000000000001",
-        test_euid="TST-123",
-        event_id="evt-1",
-        status="IN_PROGRESS",
-    )
-    expected = hashlib.sha256(
-        b"00000000-0000-0000-0000-000000000001:TST-123:evt-1:IN_PROGRESS"
-    ).hexdigest()
-    assert key1 == key2 == expected
-
-
-def test_atlas_service_retries_status_push_on_retryable_codes(monkeypatch):
-    AtlasService._cache.clear()
-    settings = SimpleNamespace(
-        atlas=SimpleNamespace(
-            base_url="https://atlas.example.org",
-            token="tok",
-            timeout_seconds=5,
-            verify_ssl=True,
-            cache_ttl_seconds=600,
-            organization_id="00000000-0000-0000-0000-000000000001",
-            status_events_timeout_seconds=10,
-            status_events_max_retries=5,
-            status_events_backoff_base_seconds=0.5,
-        )
-    )
-    monkeypatch.setattr(atlas_service_mod, "get_settings", lambda: settings)
-
-    attempts = {"count": 0}
-    sleeps: list[float] = []
-
-    def fake_push(self, *, test_euid, tenant_id, idempotency_key, payload, timeout_seconds=None):
-        attempts["count"] += 1
-        if attempts["count"] < 3:
-            raise AtlasClientError(
-                "Atlas POST /status-events failed with status 503",
-                status_code=503,
-                path="/api/integrations/bloom/v1/tests/x/status-events",
-            )
-        return {"applied": True, "idempotent_replay": False, "test_euid": test_euid}
-
-    monkeypatch.setattr(atlas_client_mod.AtlasClient, "push_test_status_event", fake_push)
-    monkeypatch.setattr(atlas_service_mod.random, "uniform", lambda *_args, **_kwargs: 0.0)
-    monkeypatch.setattr(atlas_service_mod.time, "sleep", lambda seconds: sleeps.append(seconds))
-
-    service = AtlasService()
-    result = service.push_test_status_event(
-        test_euid="TST-1",
-        payload={"event_id": "evt-1", "status": "IN_PROGRESS"},
-    )
-
-    assert result.payload["applied"] is True
-    assert attempts["count"] == 3
-    assert sleeps == [0.5, 1.0]
-
-
-def test_atlas_service_does_not_retry_non_retryable_codes(monkeypatch):
-    AtlasService._cache.clear()
-    settings = SimpleNamespace(
-        atlas=SimpleNamespace(
-            base_url="https://atlas.example.org",
-            token="tok",
-            timeout_seconds=5,
-            verify_ssl=True,
-            cache_ttl_seconds=600,
-            organization_id="00000000-0000-0000-0000-000000000001",
-            status_events_timeout_seconds=10,
-            status_events_max_retries=5,
-            status_events_backoff_base_seconds=0.5,
-        )
-    )
-    monkeypatch.setattr(atlas_service_mod, "get_settings", lambda: settings)
-
-    attempts = {"count": 0}
-    sleeps: list[float] = []
-
-    def fake_push(self, *, test_euid, tenant_id, idempotency_key, payload, timeout_seconds=None):
-        attempts["count"] += 1
-        raise AtlasClientError(
-            "Atlas POST /status-events failed with status 400",
-            status_code=400,
-            path="/api/integrations/bloom/v1/tests/x/status-events",
-        )
-
-    monkeypatch.setattr(atlas_client_mod.AtlasClient, "push_test_status_event", fake_push)
-    monkeypatch.setattr(atlas_service_mod.time, "sleep", lambda seconds: sleeps.append(seconds))
-
-    service = AtlasService()
-    try:
-        service.push_test_status_event(
-            test_euid="TST-1",
-            payload={"event_id": "evt-1", "status": "IN_PROGRESS"},
-        )
-        assert False, "Expected AtlasDependencyError"
-    except AtlasDependencyError:
-        pass
-
-    assert attempts["count"] == 1
-    assert sleeps == []
+    with pytest.raises(HTTPException) as error:
+        atlas_staff.staff_read(staff, lambda service: service.browse_tubes())
+    assert error.value.status_code == status

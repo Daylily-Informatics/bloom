@@ -1,0 +1,176 @@
+{
+  "$comment": "Additive bench and storage definitions. The native issuer profile selects allocations. Existing 2.1 definitions are unchanged.",
+  "templates": [
+    {
+      "name": "Generic bottle",
+      "category": "container",
+      "type": "bottle",
+      "subtype": "generic",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Generic bottle",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    {
+      "name": "Unpositioned storage box",
+      "category": "container",
+      "type": "box",
+      "subtype": "unpositioned",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Unpositioned storage box",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": null
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    {
+      "name": "Unpositioned freezer",
+      "category": "container",
+      "type": "freezer",
+      "subtype": "unpositioned",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Unpositioned freezer",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": null
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    {
+      "name": "gDNA pool",
+      "category": "material",
+      "type": "pool",
+      "subtype": "gdna",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "gDNA pool",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "pool_input_templates": [
+            "material/sample/gdna/2.1"
+          ]
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    {
+      "name": "Saliva pool",
+      "category": "material",
+      "type": "pool",
+      "subtype": "saliva",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "content_template",
+      "instance_polymorphic_identity": "content_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Saliva pool",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "pool_input_templates": [
+            "material/specimen/saliva/2.1"
+          ]
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    {
+      "name": "Documentation workset",
+      "category": "subject",
+      "type": "workset",
+      "subtype": "documentation",
+      "version": "2.2",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "subject_template",
+      "instance_polymorphic_identity": "subject_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Documentation workset",
+        "properties": {
+          "labware_contract": "bloom.labware/v2"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "templates": [
+    {
+      "name": "OWY sequencing data transfer attempt",
+      "category": "data",
+      "type": "seq-data-xfer",
+      "subtype": "owy",
+      "version": "1.0",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "data_template",
+      "instance_polymorphic_identity": "data_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "One OWY transfer attempt, including retries within the same attempt",
+        "properties": {
+          "labware_contract": "bloom.labware/v2"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  ]
+}

@@ -13,12 +13,9 @@ def test_project_dependencies_pin_release_train_versions() -> None:
     data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
     dependencies = data["project"]["dependencies"]
 
-    assert "cli-core-yo==2.1.1" in dependencies
-    assert "daylily-auth-cognito==2.1.5" in dependencies
-    assert (
-        "daylily-tapdb @ git+https://github.com/Daylily-Informatics/daylily-tapdb.git@9.0.10"
-        in dependencies
-    )
+    assert "cli-core-yo==3.0.3" in dependencies
+    assert "daylily-auth-cognito[web,cli]==4.1.0" in dependencies
+    assert "daylily-tapdb[aurora,gui]==19.0.3" in dependencies
     assert "IPython>=8.18.1" in dependencies
     assert "psycopg2-binary==2.9.12" in dependencies
     assert not any(str(dep).startswith("zebra-day") for dep in dependencies)

@@ -1,202 +1,233 @@
+"""Bloom's v4 identity cookie and one-use direct-login transactions."""
+
 from __future__ import annotations
 
+import json
 import os
-import secrets
-from typing import Any
-from urllib.parse import urlparse
+import sqlite3
+import time
+from contextlib import closing
+from dataclasses import asdict
+from pathlib import Path
+from urllib.parse import urlsplit
+from uuid import UUID
 
-from daylily_auth_cognito.browser.session import (
-    CognitoWebSessionConfig,
-    SessionPrincipal,
-    clear_session_principal,
-    configure_session_middleware,
-    load_session_principal,
-    store_session_principal,
-)
-from fastapi import FastAPI, Request
+from daylily_auth_cognito.browser import Cognito, Login, Transaction
+from daylily_auth_cognito.errors import AccessDenied, InvalidCredentials, Unavailable
+from daylily_auth_cognito.runtime import CognitoVerifier
+from daylily_auth_cognito.sessions import Session, SignedCookieSessions
+from daylily_auth_cognito.web import Browser
+from fastapi import FastAPI, HTTPException, Request
 
+from bloom_lims.auth.workforce import workforce_email
 from bloom_lims.config import get_settings
+from bloom_lims.gui.staff_session import BrokerCookies, StaffSession
 
-_SERVER_INSTANCE_ID = secrets.token_urlsafe(16)
+COOKIE = "__Host-bloom-workforce-v4"
+FIELDS = frozenset(
+    {
+        "tenant_id",
+        "principal_euid",
+        "verified_workforce_email",
+        "name",
+    }
+)
+BROKER_FIELDS = FIELDS | {"staff_session", "logout_generation"}
 
 
-def get_server_instance_id() -> str:
-    return _SERVER_INSTANCE_ID
+def public_origin() -> str:
+    auth = get_settings().auth
+    url = (
+        auth.external_broker.callback_url
+        if auth.mode == "external_broker"
+        else auth.cognito_redirect_uri
+    )
+    parsed = urlsplit(url)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+    ):
+        raise ValueError(
+            "Bloom requires an explicit HTTPS callback with a registered hostname"
+        )
+    return f"https://{parsed.netloc}"
+
+
+def _authorize(session: Session) -> bool:
+    """Check credential binding here. Bloom resolves native rights on each request."""
+    auth = get_settings().auth
+    expected = (
+        auth.external_broker.login_url
+        if auth.mode == "external_broker"
+        else f"https://cognito-idp.{auth.cognito_region}.amazonaws.com/{auth.cognito_user_pool_id}"
+    )
+    record = session.context
+    try:
+        return (
+            session.identity.issuer == expected
+            and set(record)
+            == (BROKER_FIELDS if auth.mode == "external_broker" else FIELDS)
+            and bool(UUID(record["tenant_id"]).int)
+            and bool(record["principal_euid"])
+            and workforce_email(record["verified_workforce_email"])
+            == record["verified_workforce_email"]
+        )
+    except (PermissionError, ValueError, AttributeError, TypeError):
+        return False
+
+
+class LoginTransactions:
+    """Transient PKCE state for direct Cognito, shared across local workers."""
+
+    def __init__(self, path: Path):
+        if not path.is_absolute():
+            raise ValueError(
+                "Direct Cognito requires an absolute auth.cognito_transaction_db"
+            )
+        self.path = path
+        fd = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+        try:
+            if os.fstat(fd).st_mode & 0o077:
+                raise ValueError(
+                    "The login transaction database must be private to its owner"
+                )
+        finally:
+            os.close(fd)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS pending (k TEXT PRIMARY KEY, payload TEXT NOT NULL, expires INTEGER NOT NULL)"
+            )
+
+    def put(self, key: str, transaction: Transaction) -> None:
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("DELETE FROM pending WHERE expires <= ?", (int(time.time()),))
+            db.execute(
+                "INSERT INTO pending VALUES (?, ?, ?)",
+                (key, json.dumps(asdict(transaction)), transaction.expires_at),
+            )
+
+    def take(self, key: str) -> Transaction | None:
+        with closing(sqlite3.connect(self.path)) as db, db:
+            row = db.execute(
+                "DELETE FROM pending WHERE k = ? RETURNING payload", (key,)
+            ).fetchone()
+        if not row:
+            return None
+        data = json.loads(row[0])
+        for field in ("provider", "scopes"):
+            data[field] = tuple(data[field])
+        return Transaction(**data)
+
+
+def cognito_verifier(auth) -> CognitoVerifier:
+    return CognitoVerifier(
+        region=auth.cognito_region,
+        user_pool_id=auth.cognito_user_pool_id,
+        client_id=auth.cognito_client_id,
+    )
 
 
 def setup_bloom_session_middleware(app: FastAPI) -> None:
-    configure_session_middleware(app, build_bloom_web_session_config())
-
-
-def build_bloom_web_session_config(
-    request: Request | None = None,
-) -> CognitoWebSessionConfig:
-    settings = get_settings()
-    auth_settings = settings.auth
-    if auth_settings.mode == "external_broker":
-        broker = auth_settings.external_broker
-        if not broker.callback_url:
-            raise RuntimeError(
-                "Bloom external_broker.callback_url must be configured explicitly"
-            )
-        public_base_url = _origin(broker.callback_url)
-        return CognitoWebSessionConfig(
-            domain=_required_url_hostname(
-                broker.login_url,
-                field_name="auth.external_broker.login_url",
-            ),
-            client_id=broker.service_id,
-            redirect_uri=broker.callback_url,
-            logout_uri=f"{public_base_url}/auth/logout",
-            public_base_url=public_base_url,
-            session_secret_key=_session_secret(auth_settings),
-            session_cookie_name="bloom_session",
-            session_max_age=max(
-                int(auth_settings.session_timeout_minutes or 30) * 60, 300
-            ),
-            allow_insecure_http=public_base_url.startswith("http://"),
-            server_instance_id=get_server_instance_id(),
-            auth_mode="external_broker",
-        )
-
-    if not auth_settings.cognito_redirect_uri:
-        raise RuntimeError(
-            "Bloom auth.cognito_redirect_uri must be configured explicitly"
-        )
-    public_base_url = _origin(auth_settings.cognito_redirect_uri)
-    base_secret = _session_secret(auth_settings)
-    scopes = auth_settings.cognito_scopes or ["openid", "email", "profile"]
-
-    return CognitoWebSessionConfig(
-        domain=auth_settings.cognito_domain,
-        client_id=auth_settings.cognito_client_id,
-        redirect_uri=auth_settings.cognito_redirect_uri,
-        logout_uri=auth_settings.cognito_logout_redirect_uri
-        or f"{public_base_url}/auth/logout",
-        public_base_url=public_base_url,
-        session_secret_key=base_secret,
-        session_cookie_name="bloom_session",
-        session_max_age=max(int(auth_settings.session_timeout_minutes or 30) * 60, 300),
-        client_secret=auth_settings.cognito_client_secret or None,
-        scope=" ".join(scopes),
-        allow_insecure_http=public_base_url.startswith("http://"),
-        server_instance_id=get_server_instance_id(),
+    auth = get_settings().auth
+    secret = os.environ.get("BLOOM_SESSION_SECRET", auth.jwt_secret)
+    lifetime = auth.session_timeout_minutes * 60
+    external = auth.mode == "external_broker"
+    scope = f"bloom:{auth.mode}:{public_origin()}"
+    if external:
+        scope += ":" + auth.external_broker.service_id
+    app.state.bloom_browser = Browser(
+        sessions=SignedCookieSessions(
+            lifetime=lifetime,
+            absolute_lifetime=lifetime,
+            signing_key=secret.encode(),
+            scope=scope,
+            context_fields=BROKER_FIELDS if external else FIELDS,
+            authorize=_authorize,
+        ),
+        cookie=COOKIE,
     )
+    if external:
+        app.state.bloom_attempts = BrokerCookies(secret.encode(), auth.external_broker)
 
+        @app.middleware("http")
+        async def clear_ended_session(request: Request, call_next):
+            # Mounted TapDB requests carry the child ASGI app, but authentication
+            # remains owned by the Bloom host.
+            request.state.bloom_browser = app.state.bloom_browser
+            request.state.bloom_attempts = app.state.bloom_attempts
+            response = await call_next(request)
+            if getattr(request.state, "ended_bloom_session", False):
+                app.state.bloom_browser.logout(request, response)
+            return response
+    else:
+        from bloom_lims.gui.routes.auth import resolve_cognito_login
 
-def _required_url_hostname(value: str, *, field_name: str) -> str:
-    parsed = urlparse(str(value or "").strip())
-    if not parsed.scheme or not parsed.netloc or not parsed.hostname:
-        raise RuntimeError(f"Bloom {field_name} must be an absolute URL with host")
-    return parsed.hostname
-
-
-def _session_secret(auth_settings: Any) -> str:
-    explicit_secret = str(os.environ.get("BLOOM_SESSION_SECRET") or "").strip()
-    resolved = (
-        explicit_secret
-        or auth_settings.jwt_secret
-        or auth_settings.cognito_client_secret
-    )
-    if not resolved:
-        raise RuntimeError(
-            "Bloom session secret must be configured explicitly via BLOOM_SESSION_SECRET, "
-            "auth.jwt_secret, or auth.cognito_client_secret"
+        app.state.bloom_login = Login(
+            name="bloom",
+            provider=Cognito(
+                verifier=cognito_verifier(auth),
+                domain=auth.cognito_domain,
+                client_secret=auth.cognito_client_secret or None,
+            ),
+            callback_url=auth.cognito_redirect_uri,
+            transactions=LoginTransactions(Path(auth.cognito_transaction_db)),
+            lifetime=300,
+            scopes=tuple(auth.cognito_scopes),
+            resolve=resolve_cognito_login,
         )
-    return resolved
 
 
-def store_bloom_session(
-    request: Request,
-    principal: SessionPrincipal,
-    *,
-    user_data: dict[str, Any],
-) -> SessionPrincipal:
-    config = build_bloom_web_session_config(request)
-    stored = store_session_principal(request, config, principal)
-    request.session["user_data"] = _normalize_user_data(dict(user_data), stored)
-    return stored
-
-
-def load_bloom_user_data(request: Request) -> dict[str, Any] | None:
+def local_browser_session(request: Request) -> Session | None:
+    """Local binding only. Callback continuity and sign-out grant no access."""
     try:
-        principal = load_session_principal(request)
-    except RuntimeError:
-        principal = None
-    if principal is None:
-        request.session.pop("user_data", None)
+        if get_settings().auth.mode != "external_broker":
+            return request.app.state.bloom_browser.current(request)
+        session = request.state.bloom_browser.current(request)
+        # Logout can finish while a callback is waiting on Login. Its delayed
+        # Set-Cookie must not become a session in the new browser generation.
+        if not request.state.bloom_attempts.same_generation(
+            request, session.context["logout_generation"]
+        ):
+            return None
+        return session
+    except (InvalidCredentials, AccessDenied):
         return None
 
-    user_data = request.session.get("user_data")
-    if isinstance(user_data, dict):
-        normalized = _normalize_user_data(dict(user_data), principal)
-        request.session["user_data"] = normalized
-        return normalized
 
-    normalized = _user_data_from_principal(principal)
-    request.session["user_data"] = normalized
-    return normalized
-
-
-def clear_bloom_session(request: Request) -> None:
-    clear_session_principal(request)
-    request.session.pop("_cognito_oauth_state", None)
-    request.session.pop("_cognito_post_auth_redirect", None)
-    request.session.pop("bloom_external_broker_state", None)
-    request.session.pop("bloom_external_broker_next", None)
-    request.session.pop("user_data", None)
-    request.session.pop("bloom_post_auth_redirect", None)
-
-
-def _user_data_from_principal(principal: SessionPrincipal) -> dict[str, Any]:
-    app_context = (
-        principal.app_context if isinstance(principal.app_context, dict) else {}
-    )
-    user_data = app_context.get("user_data")
-    if not isinstance(user_data, dict):
-        user_data = {}
-    return _normalize_user_data(dict(user_data), principal)
+def load_workforce_session(request: Request) -> Session | None:
+    """Check the registered child once per request, before native authorization."""
+    if hasattr(request.state, "bloom_workforce_session"):
+        return request.state.bloom_workforce_session
+    session = local_browser_session(request)
+    auth = get_settings().auth
+    if auth.mode == "external_broker":
+        if session is not None:
+            try:
+                child = StaffSession.bound(
+                    session.context.get("staff_session"),
+                    broker=auth.external_broker,
+                    subject=session.identity.subject,
+                )
+                child.require_current(auth.external_broker)
+            except InvalidCredentials:
+                session = None
+            except AccessDenied as exc:
+                raise HTTPException(403, "Bloom staff access denied") from exc
+            except Unavailable as exc:
+                raise HTTPException(503, "Login session status unavailable") from exc
+        if session is None and COOKIE in request.cookies:
+            request.state.ended_bloom_session = True
+    request.state.bloom_workforce_session = session
+    return session
 
 
-def _normalize_user_data(
-    user_data: dict[str, Any], principal: SessionPrincipal
-) -> dict[str, Any]:
-    normalized = dict(user_data)
-    normalized.pop("access_token", None)
-    normalized.pop("id_token", None)
-    normalized.pop("refresh_token", None)
-    normalized["email"] = str(normalized.get("email") or principal.email)
-    normalized["name"] = normalized.get("name") or principal.name or normalized["email"]
-    normalized["sub"] = str(normalized.get("sub") or principal.user_sub)
-    normalized["cognito_sub"] = str(normalized.get("cognito_sub") or principal.user_sub)
-    normalized["user_id"] = str(normalized.get("user_id") or normalized["sub"])
-    normalized["roles"] = list(normalized.get("roles") or principal.roles or [])
-    if normalized["roles"]:
-        normalized["role"] = str(
-            normalized.get("role") or normalized["roles"][0]
-        ).upper()
-        normalized["roles"] = [
-            str(role).upper() for role in normalized["roles"] if str(role).strip()
-        ]
-    else:
-        normalized["role"] = str(normalized.get("role") or "READ_WRITE").upper()
-        normalized["roles"] = [normalized["role"]]
-    normalized["identity_groups"] = list(
-        normalized.get("identity_groups")
-        or normalized.get("cognito_groups")
-        or principal.cognito_groups
-        or []
-    )
-    normalized["cognito_groups"] = list(normalized["identity_groups"])
-    normalized["service_groups"] = list(
-        normalized.get("service_groups") or normalized.get("groups") or []
-    )
-    normalized["groups"] = list(normalized["service_groups"])
-    return normalized
+def load_bloom_user_data(request: Request) -> dict | None:
+    from bloom_lims.api.v1.dependencies import authenticate_session
 
-
-def _origin(url: str) -> str:
-    parsed = urlparse((url or "").strip())
-    scheme = parsed.scheme or "https"
-    netloc = parsed.netloc or "localhost:8912"
-    return f"{scheme}://{netloc}"
+    try:
+        user = authenticate_session(request)
+    except (ValueError, LookupError, PermissionError):
+        return None
+    return user.dict() if user else None

@@ -1,0 +1,68 @@
+/* Native TapDB 14.2 view and its JSONEditor 10.4.3 controls. */
+@media screen {
+  :where(html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] :is(h1)) { font-size: calc(2em - 1 * var(--dayhoff-font-offset)); }
+  :where(html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] :is(h2)) { font-size: calc(1.5em - 0.5 * var(--dayhoff-font-offset)); }
+  :where(html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] :is(h3)) { font-size: calc(1.17em - 0.17 * var(--dayhoff-font-offset)); }
+  :where(html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] :is(h5)) { font-size: calc(0.83em + 0.17 * var(--dayhoff-font-offset)); }
+  :where(html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] :is(h6)) { font-size: calc(0.67em + 0.33 * var(--dayhoff-font-offset)); }
+  :where(html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] :is(small)) { font-size: calc(0.833333em + 0.166667 * var(--dayhoff-font-offset)); }
+  :where(html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] :is(sub, sup)) { font-size: calc(0.833333em + 0.166667 * var(--dayhoff-font-offset)); }
+  :where(html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] :is(button, input, select, textarea)) { font-size: calc(0.833333rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] body { font-size: calc(1rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .summary-card strong { font-size: calc(1.7rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .daylily-theme-control { font-size: calc(0.78rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .daylily-theme-global { font-size: calc(0.72rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .control-panel h3 { font-size: calc(1rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .control-group label { font-size: calc(0.85rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .range-row span { font-size: calc(0.85rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .type-filter-item { font-size: calc(0.78rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .subtype-chip { font-size: calc(0.72rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] #node-info-content { font-size: calc(0.9rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .details-section-title { font-size: calc(0.82rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .json-block { font-size: calc(0.78rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] #graph-mode-status { font-size: calc(0.82rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .legend-item { font-size: calc(0.75rem + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] [style*="font-size: 0.74rem"],
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] [style*="font-size:0.74rem"] { font-size: calc(0.74rem + var(--dayhoff-font-offset)) !important; }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] [style*="font-size: 0.78rem"],
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] [style*="font-size:0.78rem"] { font-size: calc(0.78rem + var(--dayhoff-font-offset)) !important; }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] [style*="font-size: 0.82rem"],
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] [style*="font-size:0.82rem"] { font-size: calc(0.82rem + var(--dayhoff-font-offset)) !important; }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] [style*="font-size: 0.85rem"],
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] [style*="font-size:0.85rem"] { font-size: calc(0.85rem + var(--dayhoff-font-offset)) !important; }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor .autocomplete.dropdown { font-size: calc(14px + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-contextmenu .jsoneditor-menu button { font-size: calc(14px + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-modal .pico-modal-header { font-size: calc(11pt + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-modal .pico-close { font-size: calc(24px + var(--dayhoff-font-offset)) !important; }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-modal select { font-size: calc(14px + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-modal,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-modal #query,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-modal input,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-modal input[type=text],
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-modal option,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-modal select,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-modal table td,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-modal table th,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-modal textarea { font-size: calc(10.5pt + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-modal #query,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-modal .jsoneditor-transform-preview { font-size: calc(14px + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] div.jsoneditor-tree div.jsoneditor-show-more { font-size: calc(14px + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] div.jsoneditor-field.jsoneditor-empty::after,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] div.jsoneditor-value.jsoneditor-empty::after { font-size: calc(8pt + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-popover,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-schema-error,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] div.jsoneditor td,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] div.jsoneditor textarea,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] div.jsoneditor th,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] div.jsoneditor-field,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] div.jsoneditor-value,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] pre.jsoneditor-preview { font-size: calc(14px + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-menu>.jsoneditor-modes>button,
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-menu>button { font-size: calc(14px + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-menu a { font-size: calc(14px + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-menu a.jsoneditor-poweredBy { font-size: calc(8pt + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-navigation-bar { font-size: calc(14px + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-statusbar { font-size: calc(14px + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-treepath .jsoneditor-treepath-element { font-size: calc(14px + var(--dayhoff-font-offset)); }
+  html[data-dayhoff-tapdb][data-dayhoff-font-adjusted] .jsoneditor-treepath .jsoneditor-treepath-seperator { font-size: calc(9pt + var(--dayhoff-font-offset)); }
+}

@@ -1,0 +1,94 @@
+{
+  "$comment": "Typed Ultima observed-run inventory. No physical library or pool is inferred from a dataset.",
+  "templates": [
+    {
+      "name": "Ultima flowcell",
+      "category": "container",
+      "type": "flowcell",
+      "subtype": "ultima",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "container_template",
+      "instance_polymorphic_identity": "container_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Ultima flowcell",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "capacity": 1,
+          "platform": "ULTIMA"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Ultima sequencer",
+      "category": "equipment",
+      "type": "sequencer",
+      "subtype": "ultima",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "equipment_template",
+      "instance_polymorphic_identity": "equipment_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Ultima sequencer",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "platform": "ULTIMA"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "Ultima sequencing run",
+      "category": "data",
+      "type": "sequencing-run",
+      "subtype": "ultima",
+      "version": "2.1",
+      "instance_prefix": "BG",
+      "polymorphic_discriminator": "data_template",
+      "instance_polymorphic_identity": "data_instance",
+      "validator_ref": "UNIVERSAL_PASS@1",
+      "json_addl": {
+        "description": "Ultima sequencing run",
+        "properties": {
+          "labware_contract": "bloom.labware/v2",
+          "platform": "ULTIMA",
+          "status": "registered"
+        },
+        "instantiation_layouts": []
+      },
+      "json_addl_schema": {
+        "type": "object",
+        "properties": {
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  ]
+}

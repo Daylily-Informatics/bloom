@@ -74,7 +74,7 @@ def test_zebra_day_service_builds_printer_preferences(monkeypatch):
                     lab="BLOOM",
                     printer_id="printer-1",
                     printer_name="North Bench",
-                    ip_address="10.0.0.12",
+                    ip_address="192.0.2.12",
                 )
             ]
         },
@@ -97,7 +97,7 @@ def test_zebra_day_service_builds_printer_preferences(monkeypatch):
             "value": "printer-1",
             "label": "North Bench",
             "lab": "BLOOM",
-            "ip_address": "10.0.0.12",
+            "ip_address": "192.0.2.12",
         }
     ]
     assert payload["label_zpl_style"] == ["plate_4inX6in", "tube_2inX1in"]

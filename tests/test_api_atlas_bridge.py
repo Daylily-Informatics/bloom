@@ -1,159 +1,80 @@
-"""Tests for manual Atlas bridge API endpoints."""
-
-from __future__ import annotations
-
-import os
-import secrets
-import sys
+"""Atlas staff access requires both the Bloom token and a scoped Login delegation."""
 
 import pytest
-from fastapi.testclient import TestClient
 
-import bloom_lims.api.v1.atlas_bridge as atlas_bridge_mod
-from bloom_lims.api.v1.dependencies import APIUser, require_external_token_auth
-from bloom_lims.auth.rbac import API_ACCESS_GROUP, ENABLE_ATLAS_API_GROUP
-from bloom_lims.integrations.atlas.service import AtlasDependencyError
+from bloom_lims.auth.rbac import ENABLE_ATLAS_API_GROUP
+
+TUBES = "/api/v1/atlas/tubes"
 
 
-os.environ["BLOOM_DEV_AUTH_BYPASS"] = "true"
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from main import app  # noqa: E402
+@pytest.mark.parametrize(
+    ("token", "groups", "status"),
+    [
+        (False, [ENABLE_ATLAS_API_GROUP], 401),
+        (True, [], 403),
+        (True, [ENABLE_ATLAS_API_GROUP], 401),
+    ],
+)
+def test_atlas_requires_credential_group_and_delegation(
+    bloom_client, sign_in, token, groups, status
+):
+    sign_in(token=token, groups=groups)
+    assert bloom_client.get(TUBES).status_code == status
 
 
-@pytest.fixture(autouse=True)
-def _clear_overrides():
-    yield
-    app.dependency_overrides.clear()
-
-
-def _opaque_id(prefix: str) -> str:
-    return f"{prefix}-{secrets.token_hex(8)}"
-
-
-def _external_rw_user() -> APIUser:
-    return APIUser(
-        email="atlas-bridge@example.com",
-        user_id=_opaque_id("user"),
-        roles=["READ_WRITE"],
-        groups=[API_ACCESS_GROUP, ENABLE_ATLAS_API_GROUP],
-        auth_source="token",
-        is_service_account=True,
-        token_scope="internal_rw",
-        token_id=_opaque_id("token"),
+def test_scoped_atlas_tube_list(bloom_client, atlas_request):
+    claims, post, read, service = atlas_request
+    response = bloom_client.get(
+        TUBES, params={"limit": 8}, headers={"X-DAYLILY-Delegation": "delegated"}
     )
-
-
-def _external_ro_user() -> APIUser:
-    return APIUser(
-        email="atlas-bridge-ro@example.com",
-        user_id=_opaque_id("user"),
-        roles=["READ_ONLY"],
-        groups=[API_ACCESS_GROUP, ENABLE_ATLAS_API_GROUP],
-        auth_source="token",
-        is_service_account=True,
-        token_scope="internal_ro",
-        token_id=_opaque_id("token"),
-    )
-
-
-def _payload() -> dict:
-    return {
-        "event_id": "bloom-status-evt-0001",
-        "status": "IN_PROGRESS",
-        "occurred_at": "2026-03-03T01:00:00Z",
-        "reason": "Lab processing started",
-        "container_euid": "BCN-RT",
-        "specimen_euid": "BCT-B4",
-        "metadata": {"source": "bloom", "workflow": "wgs"},
+    assert response.status_code == 200
+    assert response.json() == {"items": []}
+    delegation = post.await_args.kwargs["json"]["delegation"]
+    assert delegation == {
+        "action": "introspect",
+        "operation": claims["operation"],
+        "resource": "tube-list",
+        "credential": "delegated",
     }
+    staff = read.call_args.args[0]
+    assert staff.scope.custody_tenant_id == service.tenant_id
+    assert staff.actor.actor_subject == claims["user"]["canonical_user_id"]
+    assert staff.actor.operation_id == claims["operation_id"]
+    service.browse_tubes.assert_called_once_with(
+        limit=8, after_created_at=None, after_euid=None
+    )
 
 
-def test_push_test_status_event_happy_path(monkeypatch):
-    class _FakeAtlasService:
-        def push_test_status_event(self, *, test_euid, payload, idempotency_key=None, tenant_id=None):
-            assert test_euid == "TST-100"
-            assert payload["event_id"] == "bloom-status-evt-0001"
-            assert idempotency_key == "idem-123"
-            assert tenant_id is None
-            return type(
-                "Result",
-                (),
-                {
-                    "payload": {
-                        "applied": True,
-                        "idempotent_replay": False,
-                        "test_euid": test_euid,
-                        "test_status": "IN_PROGRESS",
-                        "trf_euid": "TRF-1001",
-                        "trf_status": "IN_PROGRESS",
-                        "status_event_id": "5188fca0-bc37-498e-af31-26a3d11f6648",
-                        "trf_status_event_id": "5d2f9720-0cb8-4445-9ca9-458f115bc58c",
-                    }
-                },
-            )()
-
-    app.dependency_overrides[require_external_token_auth] = _external_rw_user
-    monkeypatch.setattr(atlas_bridge_mod, "AtlasService", _FakeAtlasService)
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/v1/external/atlas/tests/TST-100/status-events",
-            headers={"Idempotency-Key": "idem-123"},
-            json=_payload(),
-        )
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["applied"] is True
-    assert body["test_status"] == "IN_PROGRESS"
+def test_scoped_tube_identity_uses_the_selected_resource(bloom_client, atlas_request):
+    claims, post, _, service = atlas_request
+    claims.update(operation="bloom.atlas-tube.identity", resource="tube-fixture")
+    response = bloom_client.get(
+        f"{TUBES}/tube-fixture", headers={"X-DAYLILY-Delegation": "delegated"}
+    )
+    assert response.status_code == 200
+    assert post.await_args.kwargs["json"]["delegation"]["resource"] == "tube-fixture"
+    assert response.json()["custody_tenant_id"] == str(service.tenant_id)
+    service.tube_identity.assert_called_once_with("tube-fixture")
+    service.material_placement.assert_called_once_with("tube-fixture")
 
 
-def test_push_test_status_event_requires_token_auth(monkeypatch):
-    class _FakeAtlasService:
-        def push_test_status_event(self, *, test_euid, payload, idempotency_key=None, tenant_id=None):
-            return type("Result", (), {"payload": {}})()
-
-    monkeypatch.setattr(atlas_bridge_mod, "AtlasService", _FakeAtlasService)
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/v1/external/atlas/tests/TST-100/status-events",
-            json=_payload(),
-        )
-
-    assert response.status_code == 401
-
-
-def test_push_test_status_event_requires_write_permission(monkeypatch):
-    class _FakeAtlasService:
-        def push_test_status_event(self, *, test_euid, payload, idempotency_key=None, tenant_id=None):
-            return type("Result", (), {"payload": {}})()
-
-    app.dependency_overrides[require_external_token_auth] = _external_ro_user
-    monkeypatch.setattr(atlas_bridge_mod, "AtlasService", _FakeAtlasService)
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/v1/external/atlas/tests/TST-100/status-events",
-            json=_payload(),
-        )
-
-    assert response.status_code == 403
-
-
-def test_push_test_status_event_missing_tenant_config_maps_to_424(monkeypatch):
-    class _FakeAtlasService:
-        def push_test_status_event(self, *, test_euid, payload, idempotency_key=None, tenant_id=None):
-            raise AtlasDependencyError("Atlas tenant UUID not configured (atlas.organization_id)")
-
-    app.dependency_overrides[require_external_token_auth] = _external_rw_user
-    monkeypatch.setattr(atlas_bridge_mod, "AtlasService", _FakeAtlasService)
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/v1/external/atlas/tests/TST-100/status-events",
-            json=_payload(),
-        )
-
-    assert response.status_code == 424
-    assert "tenant" in response.json()["detail"].lower()
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"limit": 0},
+        {"limit": 101},
+        {"after_euid": "tube-fixture"},
+        {"after_created_at": "2026-12-01T12:00:00Z"},
+        {"after_euid": "tube-fixture", "after_created_at": "2026-12-01T12:00:00"},
+    ],
+)
+def test_invalid_cursor_never_reaches_login(bloom_client, atlas_request, params):
+    _, post, read, _ = atlas_request
+    assert (
+        bloom_client.get(
+            TUBES, params=params, headers={"X-DAYLILY-Delegation": "delegated"}
+        ).status_code
+        == 422
+    )
+    post.assert_not_awaited()
+    read.assert_not_called()

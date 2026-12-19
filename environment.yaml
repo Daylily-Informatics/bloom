@@ -21,7 +21,7 @@ channels:
 dependencies:
   - parallel=20230922
   - pip=23.3.1
-  - postgresql=16.1
+  - postgresql=18.6
   - python=3.12.0
   - jq
   - fd-find

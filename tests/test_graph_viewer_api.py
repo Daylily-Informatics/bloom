@@ -34,6 +34,7 @@ aws:
 os.environ["BLOOM_CONFIG_PATH"] = str(_TEST_CONFIG_PATH)
 
 from bloom_lims.graph_support import build_graph_meta_for_nodes  # noqa: E402
+
 from bloom_lims.gui.deps import require_auth  # noqa: E402
 from bloom_lims.gui.routes.graph import _build_graph_elements_for_start  # noqa: E402
 from main import app  # noqa: E402
@@ -506,7 +507,10 @@ class TestGraphViewerApis:
 
     def test_api_lineage_rejects_non_admin(self, client):
         def _non_admin_auth():
-            return {"email": "john@daylilyinformatics.bio", "role": "READ_WRITE"}
+            return {
+                "email": "operator@operator-bio.example.invalid",
+                "role": "READ_WRITE",
+            }
 
         app.dependency_overrides[require_auth] = _non_admin_auth
         try:
@@ -590,7 +594,10 @@ class TestGraphViewerApis:
 
     def test_api_object_delete_rejects_non_admin(self, client):
         def _non_admin_auth():
-            return {"email": "john@daylilyinformatics.bio", "role": "READ_WRITE"}
+            return {
+                "email": "operator@operator-bio.example.invalid",
+                "role": "READ_WRITE",
+            }
 
         app.dependency_overrides[require_auth] = _non_admin_auth
         try:

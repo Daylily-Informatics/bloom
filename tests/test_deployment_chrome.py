@@ -72,10 +72,11 @@ def test_jinja_deployment_metadata_defaults_to_light_aqua(
 def test_environment_chrome_renders_and_hides_with_config_toggle(monkeypatch) -> None:
     enabled_settings = SimpleNamespace(
         app_name="BLOOM LIMS",
+        auth=SimpleNamespace(mode="cognito"),
         api=SimpleNamespace(version="9.9.9"),
         ui=SimpleNamespace(
             support_email="support@example.com",
-            github_repo_url="https://github.com/Daylily-Informatics/bloom",
+            github_repo_url="https://code.example.invalid/bloom",
             show_environment_chrome=True,
         ),
         aws=SimpleNamespace(region="us-east-1"),
@@ -110,10 +111,11 @@ def test_environment_chrome_renders_and_hides_with_config_toggle(monkeypatch) ->
 
     disabled_settings = SimpleNamespace(
         app_name="BLOOM LIMS",
+        auth=SimpleNamespace(mode="cognito"),
         api=SimpleNamespace(version="9.9.9"),
         ui=SimpleNamespace(
             support_email="support@example.com",
-            github_repo_url="https://github.com/Daylily-Informatics/bloom",
+            github_repo_url="https://code.example.invalid/bloom",
             show_environment_chrome=False,
         ),
         aws=SimpleNamespace(region="us-east-1"),
@@ -135,10 +137,11 @@ def test_environment_chrome_renders_and_hides_with_config_toggle(monkeypatch) ->
 def test_gui_metadata_uses_unreleased_when_repo_is_not_tagged(monkeypatch) -> None:
     fake_settings = SimpleNamespace(
         app_name="BLOOM LIMS",
+        auth=SimpleNamespace(mode="cognito"),
         api=SimpleNamespace(version="9.9.9"),
         ui=SimpleNamespace(
             support_email="support@example.com",
-            github_repo_url="https://github.com/Daylily-Informatics/bloom",
+            github_repo_url="https://code.example.invalid/bloom",
             show_environment_chrome=True,
         ),
         aws=SimpleNamespace(region="us-west-2"),
